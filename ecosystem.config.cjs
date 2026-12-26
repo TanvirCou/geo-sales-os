@@ -2,8 +2,7 @@ module.exports = {
   apps: [
     {
       name: "geosales-os",
-      script: "node_modules/next/dist/bin/next",
-      args: "start -p 3010",
+      script: "server.cjs",
       instances: 1,
       autorestart: true,
       watch: false,
