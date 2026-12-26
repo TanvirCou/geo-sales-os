@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { logoutAction } from "@/actions/auth";
 import { hasPermission } from "@/lib/permissions";
+import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { LogoMark } from "@/components/ui/LogoMark";
 import { InstallAppButton } from "@/components/ui/InstallAppButton";
 
@@ -94,9 +95,9 @@ export function MobileBottomNav({
       {/* Fixed Native App-Style Bottom Bar (Mobile Only) */}
       <nav
         aria-label="Mobile Bottom Navigation"
-        className="fixed bottom-0 left-0 right-0 z-40 lg:hidden bg-white/95 dark:bg-slate-950/95 backdrop-blur-lg border-t border-slate-200 dark:border-slate-800/80 px-2 pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] shadow-[0_-4px_20px_rgba(0,0,0,0.06)] dark:shadow-[0_-4px_20px_rgba(0,0,0,0.4)]"
+        className="fixed bottom-0 left-0 right-0 z-40 lg:hidden bg-white/95 dark:bg-slate-950/95 backdrop-blur-lg border-t border-slate-200 dark:border-slate-800/80 h-(--mobile-nav-height) px-2 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_20px_rgba(0,0,0,0.06)] dark:shadow-[0_-4px_20px_rgba(0,0,0,0.4)]"
       >
-        <div className="flex items-center justify-around max-w-md mx-auto">
+        <div className="h-full flex items-center justify-around max-w-md mx-auto">
           {primaryTabs.map((tab) => (
             <Link
               key={tab.href}
@@ -169,6 +170,12 @@ export function MobileBottomNav({
                 </div>
               </div>
 
+              {/* The map page has no top bar on phones, so its theme button is here */}
+              {isMapActive && (
+                <span className="ml-auto mr-2">
+                  <ThemeToggle />
+                </span>
+              )}
               <button
                 onClick={closeMore}
                 className="p-1.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"

@@ -1,7 +1,10 @@
 "use client";
 
 import { useState, useRef, useEffect, useMemo, memo } from "react";
-import { Search, X, MapPin, CheckCircle2, ChevronDown, Loader2 } from "lucide-react";
+import { Search, X, Loader2 } from "lucide-react";
+import { addRecentSearch } from "@/lib/recent-map-searches";
+import { MapSearchResult } from "./MapSearchResult";
+import { MobileMapSearch } from "./MobileMapSearch";
 import { searchLivePlacesAcrossBD } from "@/actions/map";
 
 export interface UnifiedMapPoint {
@@ -30,7 +33,7 @@ export interface MapFiltersState {
   orderColor: "ALL" | "GREEN" | "YELLOW" | "RED" | "GRAY";
 }
 
-interface FilterProps {
+export interface FilterProps {
   filters: MapFiltersState;
   onChange: (filters: MapFiltersState) => void;
   categories: string[];
@@ -47,37 +50,6 @@ interface FilterProps {
   };
   candidateBusinesses?: UnifiedMapPoint[];
   onSelectBusiness?: (point: UnifiedMapPoint) => void;
-}
-
-function cleanLocation(
-  address: string | null | undefined,
-  area: string | null | undefined,
-  district: string | null | undefined
-): string {
-  let loc = (address || "").trim();
-
-  // If there's an explicit "Address:" marker, extract what comes after it
-  if (/address\s*:\s*/i.test(loc)) {
-    loc = loc.replace(/^.*address\s*:\s*/i, "").trim();
-  } else if (/^name\s*:\s*/i.test(loc)) {
-    // If it starts with "Name: ...", remove up to the first comma or address section
-    loc = loc.replace(/^name\s*:[^,]+,\s*/i, "").trim();
-  }
-
-  // Remove any trailing phone numbers
-  loc = loc.replace(/,?\s*(?:phone|mobile|contact|tel)?\s*:?\s*01\d{9}.*$/i, "").trim();
-
-  // If still empty or contains "Name:", fallback to area/district
-  if (!loc || /^name\s*:/i.test(loc)) {
-    if (area && district) {
-      return area.toLowerCase().includes(district.toLowerCase())
-        ? area
-        : `${area}, ${district}`;
-    }
-    return area || district || "Location on record";
-  }
-
-  return loc;
 }
 
 function BusinessMapFilters({
@@ -205,9 +177,19 @@ function BusinessMapFilters({
   }, [candidateBusinesses, liveResults, filters.q, filters.orderColor, filters.category, filters.district]);
 
   const handleSelect = (pt: UnifiedMapPoint) => {
+    addRecentSearch(pt);
     onChange({ ...filters, q: pt.name });
     setIsDropdownOpen(false);
     onSelectBusiness?.(pt);
+  };
+
+  const handleSelectRecent = (saved: UnifiedMapPoint) => {
+    const current = candidateBusinesses.find((pt) => pt.id === saved.id);
+    if (current) return handleSelect(current);
+    // Not on the map right now: a filter may be hiding it
+    addRecentSearch(saved);
+    onChange({ q: saved.name, category: "ALL", district: "ALL", area: "ALL", orderColor: "ALL" });
+    onSelectBusiness?.(saved);
   };
 
   const handleClearSearch = () => {
@@ -232,7 +214,21 @@ function BusinessMapFilters({
     "px-3 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs md:text-sm text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500 transition-all cursor-pointer shadow-sm truncate";
 
   return (
-    <div className="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-sm mb-4 space-y-3.5">
+    <>
+    <MobileMapSearch
+      filters={filters}
+      onChange={onChange}
+      categories={categories}
+      districts={districts}
+      stats={stats}
+      suggestions={suggestions}
+      isSearchingLive={isSearchingLive}
+      onSelect={handleSelect}
+      onSelectRecent={handleSelectRecent}
+      onClear={handleClearSearch}
+      onReset={handleReset}
+    />
+    <div className="max-lg:hidden bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-sm mb-4 space-y-3.5">
       <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
         {/* Name / Phone search with Autocomplete Dropdown - Dominant & Wide */}
         <div ref={searchContainerRef} className="relative flex-1 min-w-70 sm:min-w-85 md:min-w-100">
@@ -298,61 +294,7 @@ function BusinessMapFilters({
                   )}
                 </div>
               ) : (
-                suggestions.map((pt) => {
-                  return (
-                    <button
-                      key={pt.id}
-                      type="button"
-                      onClick={() => handleSelect(pt)}
-                      className="w-full px-3.5 py-2.5 text-left hover:bg-blue-50/70 dark:hover:bg-blue-900/20 flex items-center justify-between gap-3 transition-colors group cursor-pointer"
-                    >
-                      <div className="flex items-start gap-2.5 min-w-0 flex-1">
-                        <span
-                          className={`w-2.5 h-2.5 rounded-full mt-1.5 shrink-0 ${
-                            pt.markerColor === "green"
-                              ? "bg-emerald-500 shadow-sm shadow-emerald-500/50"
-                              : pt.markerColor === "yellow"
-                              ? "bg-yellow-400 shadow-sm shadow-yellow-400/50"
-                              : pt.markerColor === "gray" || pt.isArchived
-                              ? "bg-slate-400 shadow-sm shadow-slate-400/50"
-                              : "bg-rose-500 shadow-sm shadow-rose-500/50"
-                          }`}
-                        />
-                        <div className="min-w-0 flex-1">
-                          <div className="text-xs md:text-sm font-semibold text-slate-900 dark:text-slate-100 group-hover:text-blue-600 dark:group-hover:text-blue-400 truncate transition-colors">
-                            {pt.name}
-                          </div>
-                          <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate flex items-center gap-1 mt-0.5">
-                            <MapPin className="w-3 h-3 shrink-0 text-slate-400 group-hover:text-blue-500 transition-colors" />
-                            <span className="truncate">
-                              {cleanLocation(pt.address, pt.area, pt.district)}
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="shrink-0 flex items-center gap-2">
-                        {pt.markerColor === "green" ? (
-                          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/20">
-                            {pt.orderCount} Order{pt.orderCount !== 1 ? "s" : ""}
-                          </span>
-                        ) : pt.markerColor === "yellow" ? (
-                          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-yellow-50 dark:bg-yellow-500/10 text-yellow-700 dark:text-yellow-400 border border-yellow-300 dark:border-yellow-500/20">
-                            {pt.pendingOrderCount} Pending
-                          </span>
-                        ) : pt.markerColor === "gray" || pt.isArchived ? (
-                          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
-                            Archived ({pt.orderCount})
-                          </span>
-                        ) : (
-                          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-rose-50 dark:bg-rose-500/10 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-500/20">
-                            Lead
-                          </span>
-                        )}
-                      </div>
-                    </button>
-                  );
-                })
+                suggestions.map((pt) => <MapSearchResult key={pt.id} pt={pt} onSelect={() => handleSelect(pt)} />)
               )}
             </div>
           )}
@@ -437,6 +379,7 @@ function BusinessMapFilters({
         </span>
       </div>
     </div>
+    </>
   );
 }
 

@@ -73,8 +73,9 @@ export function TopNavbar() {
   const pathname = usePathname();
   const crumbs = getBreadcrumbs(pathname);
 
+  // On phones the map fills the screen and its search bar takes the place of this one
   return (
-    <header className="h-14 sm:h-16 px-4 sm:px-6 lg:px-8 bg-white/80 dark:bg-slate-950/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-800/80 flex items-center justify-between shrink-0 z-30 select-none transition-colors duration-150">
+    <header className={`${pathname.startsWith("/dashboard/map") ? "max-lg:hidden" : ""} h-14 sm:h-16 px-4 sm:px-6 lg:px-8 bg-white/80 dark:bg-slate-950/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-800/80 flex items-center justify-between shrink-0 z-30 select-none transition-colors duration-150`}>
       {/* Left Section */}
       <div className="flex items-center gap-2 sm:gap-3 min-w-0">
         {/* On Mobile (< lg): ONLY Brand Logo + "GeoSales OS" (Zero breadcrumbs clutter) */}

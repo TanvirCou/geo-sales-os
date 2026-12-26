@@ -4,12 +4,10 @@ import type { Trip } from "@/lib/use-live-route";
 export function RouteCard({
   trip,
   from,
-  className,
   onClose,
 }: {
   trip: Trip;
   from: string;
-  className: string;
   onClose: () => void;
 }) {
   const { destination, meters, seconds, status } = trip;
@@ -17,7 +15,7 @@ export function RouteCard({
 
   return (
     <div
-      className={`absolute left-1/2 -translate-x-1/2 z-20 w-max max-w-[calc(100%-8.5rem)] sm:max-w-xs p-4 rounded-xl bg-slate-900/95 backdrop-blur-md border border-blue-500/40 shadow-2xl space-y-2 text-white ${className}`}
+      className="absolute bottom-4 max-lg:bottom-8 left-1/2 -translate-x-1/2 z-20 w-max max-w-[calc(100%-8.5rem)] sm:max-w-xs p-4 rounded-xl bg-slate-900/95 backdrop-blur-md border border-blue-500/40 shadow-2xl space-y-2 text-white"
     >
       <div className="flex items-center justify-between gap-3">
         <span className="text-xs font-bold text-blue-400">

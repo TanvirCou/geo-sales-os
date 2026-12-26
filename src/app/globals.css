@@ -23,6 +23,22 @@
   }
 }
 
+/* The phone map ends exactly where the bottom bar starts */
+:root {
+  --mobile-nav-height: calc(4.375rem + env(safe-area-inset-bottom));
+}
+
+/* Phones zoom with two fingers: keep only the compass, below the floating search bar */
+@media (max-width: 1023px) {
+  .maplibregl-ctrl-top-right {
+    top: calc(7rem + env(safe-area-inset-top)) !important;
+  }
+  .maplibregl-ctrl-zoom-in,
+  .maplibregl-ctrl-zoom-out {
+    display: none !important;
+  }
+}
+
 /* Smooth Theme Crossfade Transition only triggered during toggle */
 .theme-transitioning,
 .theme-transitioning *,
@@ -239,8 +255,9 @@
 /* Used by BOTH GeoapifyMapClient and GoogleMapClient popup content */
 
 .map-popup-inner {
+  position: relative;
   padding: 14px 16px;
-  font-family: inherit;
+  font-family: var(--font-inter), "Segoe UI", system-ui, sans-serif; /* the maps set their own font */
   min-width: 230px;
   max-width: 270px;
   box-sizing: border-box;
@@ -267,6 +284,7 @@
 }
 
 .map-popup-sub {
+  margin-bottom: 8px;
   font-size: 11.5px;
   color: #64748b;
   line-height: 1.5;
@@ -333,6 +351,143 @@
   border-color: rgba(248, 113, 113, 0.35);
 }
 
+.map-popup-badge-gray {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  font-size: 11px;
+  font-weight: 700;
+  border-radius: 9999px;
+  background: #f1f5f9;
+  color: #475569;
+  border: 1px solid #cbd5e1;
+}
+
+.dark .map-popup-badge-gray {
+  background: #334155;
+  color: #cbd5e1;
+  border-color: #475569;
+}
+
+.map-popup-info {
+  margin: 10px 0;
+  padding: 4px 10px;
+  border-radius: 10px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+}
+
+.dark .map-popup-info {
+  background: rgba(15, 23, 42, 0.45);
+  border-color: #334155;
+}
+
+.map-popup-info-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 28px;
+  font-size: 11.5px;
+}
+
+.map-popup-info-label {
+  color: #64748b;
+}
+
+.dark .map-popup-info-label {
+  color: #94a3b8;
+}
+
+.map-popup-coords {
+  font-variant-numeric: tabular-nums;
+  color: #475569;
+}
+
+.dark .map-popup-coords {
+  color: #cbd5e1;
+}
+
+.map-popup-phones {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Padded so a thumb can hit it on a phone */
+.map-popup-phone {
+  padding: 6px 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: #2563eb;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.dark .map-popup-phone {
+  color: #60a5fa;
+}
+
+.map-popup-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.map-popup-btn {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 9px 12px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.map-popup-btn-green {
+  background: #059669;
+  color: #ffffff;
+}
+
+.map-popup-btn-green:hover {
+  background: #047857;
+}
+
+.map-popup-btn-blue {
+  background: #2563eb;
+  color: #ffffff;
+}
+
+.map-popup-btn-blue:hover {
+  background: #1d4ed8;
+}
+
+.map-popup-btn-plain {
+  background: #f1f5f9;
+  border-color: #e2e8f0;
+  color: #334155;
+}
+
+.map-popup-btn-plain:hover {
+  background: #e2e8f0;
+}
+
+.dark .map-popup-btn-plain {
+  background: #334155;
+  border-color: #475569;
+  color: #e2e8f0;
+}
+
 .map-popup-close-btn {
   position: absolute;
   top: 10px;
@@ -372,70 +527,6 @@
   background: rgba(239, 68, 68, 0.25);
   border-color: rgba(239, 68, 68, 0.5);
   color: #fca5a5;
-}
-
-/* ── Premium Skeleton Shimmer & Loading Keyframes ───────────────────────── */
-.map-popup-view-btn {
-  width: 100%;
-  padding: 8px 12px;
-  background: #10b981;
-  color: #ffffff !important;
-  border: none;
-  border-radius: 9px;
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  box-shadow: 0 2px 6px rgba(16, 185, 129, 0.35);
-  text-decoration: none;
-  box-sizing: border-box;
-  transition: all 0.18s ease;
-  margin-top: 4px;
-  margin-bottom: 6px;
-}
-
-.map-popup-view-btn:hover {
-  background: #059669;
-  box-shadow: 0 3px 8px rgba(16, 185, 129, 0.45);
-  color: #ffffff !important;
-}
-
-.dark .map-popup-view-btn {
-  background: #059669;
-}
-
-.dark .map-popup-view-btn:hover {
-  background: #047857;
-}
-
-.map-popup-route-btn {
-  width: 100%;
-  padding: 8px 12px;
-  background: #2563eb;
-  color: #ffffff !important;
-  border: none;
-  border-radius: 9px;
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  box-shadow: 0 2px 6px rgba(37, 99, 235, 0.35);
-  text-decoration: none;
-  box-sizing: border-box;
-  transition: all 0.18s ease;
-  margin-top: 4px;
-}
-
-.map-popup-route-btn:hover {
-  background: #1d4ed8;
-  box-shadow: 0 3px 8px rgba(37, 99, 235, 0.45);
-  color: #ffffff !important;
 }
 
 /* ── True Fullscreen Map: Hide all sidebar, header, navbar, and outside layout ── */

@@ -1,5 +1,5 @@
 /** The dialable numbers inside a saved phone field, which may hold more than one. */
-function splitPhones(value: string) {
+export function splitPhones(value: string) {
   const bangla = "০১২৩৪৫৬৭৮৯";
   const parts = value
     .split(/\s*[,;/|\n]\s*/)

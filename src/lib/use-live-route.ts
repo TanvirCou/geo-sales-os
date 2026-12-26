@@ -178,10 +178,10 @@ export function useLiveRoute(handlers: {
 export function leftView(
   before: { x: number; y: number },
   after: { x: number; y: number },
-  size: { width: number; height: number }
+  size: { width: number; height: number; top: number }
 ) {
-  // The bottom is kept larger because the route card sits there
+  // The search bar can cover the top, and the route card sits at the bottom
   const inside = (p: { x: number; y: number }) =>
-    p.x > 30 && p.x < size.width - 30 && p.y > 60 && p.y < size.height - 220;
+    p.x > 30 && p.x < size.width - 30 && p.y > size.top + 60 && p.y < size.height - 220;
   return inside(before) && !inside(after);
 }

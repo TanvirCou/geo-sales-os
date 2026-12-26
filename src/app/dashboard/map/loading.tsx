@@ -6,7 +6,7 @@ export default function MapLoading() {
   return (
     <div className="space-y-4 sm:space-y-6 animate-fade-in w-full pb-6">
       {/* 1. Header Area Skeleton */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-slate-200/90 dark:border-slate-800">
+      <div className="max-lg:hidden flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-slate-200/90 dark:border-slate-800">
         <div className="space-y-1.5">
           <div className="flex items-center gap-2.5">
             <div className="skeleton h-6 sm:h-7 w-44 sm:w-56 rounded-xl" />
@@ -16,8 +16,13 @@ export default function MapLoading() {
         </div>
       </div>
 
-      {/* 2. Map Filter Command Bar Skeleton (Mobile Scrollable) */}
-      <div className="p-3 sm:p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-xs flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+      {/* Phone: the search bar floats over a full-screen map */}
+      <div className="lg:hidden fixed inset-x-3 top-[calc(0.75rem+env(safe-area-inset-top))] z-20 h-12 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-lg p-3">
+        <div className="skeleton h-full w-1/2 rounded-full" />
+      </div>
+
+      {/* 2. Map Filter Command Bar Skeleton */}
+      <div className="max-lg:hidden p-3 sm:p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-xs flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
         {/* Search input skeleton */}
         <div className="skeleton h-10 w-full md:w-80 rounded-xl shrink-0" />
 
@@ -31,7 +36,7 @@ export default function MapLoading() {
       </div>
 
       {/* 3. Main Map Canvas Skeleton Container */}
-      <div className="relative w-full h-[max(27.5rem,70svh)] sm:h-135 lg:h-[calc(100vh-16rem)] rounded-2xl overflow-hidden bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-lg flex flex-col justify-between">
+      <div className="max-lg:fixed max-lg:inset-x-0 max-lg:top-0 max-lg:bottom-(--mobile-nav-height) max-lg:z-10 lg:relative lg:h-[calc(100vh-16rem)] lg:rounded-2xl overflow-hidden bg-slate-100 dark:bg-slate-900 lg:border border-slate-200 dark:border-slate-800 lg:shadow-lg flex flex-col justify-between">
         
         {/* Map Coordinate Grid Lines */}
         <div

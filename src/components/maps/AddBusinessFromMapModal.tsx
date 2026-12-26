@@ -21,7 +21,7 @@ export interface MapPointPreset {
 interface AddBusinessFromMapModalProps {
   preset: MapPointPreset | null;
   onClose: () => void;
-  onSuccess?: (name: string, businessId?: string) => void;
+  onSuccess?: (name: string, businessId?: string, phone?: string) => void;
 }
 
 export default function AddBusinessFromMapModal({
@@ -139,7 +139,7 @@ export default function AddBusinessFromMapModal({
         } else {
           toast.success(`"${formName.trim()}" converted to client successfully!`);
         }
-        onSuccess?.(formName.trim(), res?.businessId);
+        onSuccess?.(formName.trim(), res?.businessId, formPhone.trim());
         router.refresh();
         onClose();
       }

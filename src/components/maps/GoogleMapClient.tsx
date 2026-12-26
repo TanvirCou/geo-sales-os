@@ -12,9 +12,11 @@ import { useToast } from "@/components/ui/Toast";
 import AddBusinessFromMapModal, { MapPointPreset } from "./AddBusinessFromMapModal";
 import RestoreBusinessFromMapModal from "./RestoreBusinessFromMapModal";
 import BusinessMapFilters, { MapFiltersState, UnifiedMapPoint } from "./BusinessMapFilters";
-import { PhoneLink } from "@/components/ui/PhoneLink";
+import { buildMapPopup } from "./map-popup";
 import { leftView, useLiveRoute } from "@/lib/use-live-route";
 import { RouteCard } from "./RouteCard";
+import { MapNotice } from "./MapNotice";
+import { mapTopInset, panToFit, routePadding } from "./map-view";
 
 declare global {
   interface Window {
@@ -42,75 +44,6 @@ function clientMarkerTitle(pt: UnifiedMapPoint) {
 }
 
 export { type UnifiedMapPoint } from "./BusinessMapFilters";
-
-function buildGoogleInfoWindowHtml(
-  pt: UnifiedMapPoint,
-  closeBtnId: string,
-  routeBtnId: string,
-  viewBtnId: string
-) {
-  const isYellow = pt.markerColor === "yellow";
-  const isGreen = pt.markerColor === "green" || isYellow; // any active client
-  const isGray = pt.markerColor === "gray" || pt.isArchived;
-  return `
-    <div class="map-popup-inner" style="position:relative;">
-      <!-- Custom close button -->
-      <button
-        id="${closeBtnId}"
-        type="button"
-        class="map-popup-close-btn"
-      >✕</button>
-      <!-- Business name -->
-      <div class="map-popup-title">${pt.name}</div>
-      <!-- Category & address -->
-      <div class="map-popup-sub" style="margin-bottom:${isGreen || isGray ? "9px" : "12px"}">
-        ${pt.category} • ${pt.address}
-      </div>
-      ${
-        isYellow
-          ? `<div class="map-popup-badge-yellow" style="margin-bottom:8px;">
-              🟡 ${pt.pendingOrderCount} Pending of ${pt.orderCount} Order${pt.orderCount > 1 ? "s" : ""}
-            </div>`
-          : isGreen
-          ? `<div class="map-popup-badge" style="margin-bottom:8px;">
-              🟢 Ordered Client (${pt.orderCount} Order${pt.orderCount > 1 ? "s" : ""})
-            </div>`
-          : isGray
-          ? `<div class="map-popup-badge-gray" style="margin-bottom:8px; display:inline-flex; align-items:center; gap:5px; padding:3px 8px; border-radius:6px; font-size:11px; font-weight:600; background:#f1f5f9; color:#475569; border:1px solid #cbd5e1;">
-              📁 Archived Client (${pt.orderCount || 0} Past Orders)
-            </div>`
-          : `<div class="map-popup-badge-red" style="margin-bottom:8px;">
-              🔴 Lead / Prospect (0 Orders)
-            </div>`
-      }
-      <!-- View Business Link for green ordered clients or archived clients -->
-      ${
-        isGreen || isGray
-          ? `<a
-              id="${viewBtnId}"
-              href="/dashboard/businesses/${pt.id}"
-              class="map-popup-view-btn"
-              style="width: 100%; padding: 8px 12px; background: #10b981; color: #ffffff !important; border: none; border-radius: 9px; font-size: 12px; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; box-shadow: 0 2px 6px rgba(16, 185, 129, 0.35); text-decoration: none; box-sizing: border-box; transition: all 0.15s ease; margin-top: 4px; margin-bottom: 6px;"
-              onmouseenter="this.style.background='#059669';"
-              onmouseleave="this.style.background='#10b981';"
-            >
-              <span>🏢</span><span>View Business</span><span>→</span>
-            </a>`
-          : ""
-      }
-      <!-- Route button -->
-      <button
-        id="${routeBtnId}"
-        type="button"
-        style="width: 100%; padding: 8px 12px; background: #2563eb; color: #ffffff; border: none; border-radius: 9px; font-size: 12px; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; box-shadow: 0 2px 6px rgba(37, 99, 235, 0.35); transition: background 0.15s ease; margin-top: 4px;"
-        onmouseenter="this.style.background='#1d4ed8';"
-        onmouseleave="this.style.background='#2563eb';"
-      >
-        <span>🚗</span><span>Show Route from My Location</span>
-      </button>
-    </div>
-  `;
-}
 
 export default function GoogleMapClient({
   initialBusinesses,
@@ -148,7 +81,6 @@ export default function GoogleMapClient({
   const [restoringTarget, setRestoringTarget] = useState<UnifiedMapPoint | null>(null);
 
   const [mapLoaded, setMapLoaded] = useState(false);
-  const [selectedPoint, setSelectedPoint] = useState<UnifiedMapPoint | null>(null);
   const [isRouting, setIsRouting] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
@@ -166,13 +98,18 @@ export default function GoogleMapClient({
   const [locationError, setLocationError] = useState<string | null>(null);
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
 
-  const selectedPointRef = useRef<UnifiedMapPoint | null>(null);
-  selectedPointRef.current = selectedPoint;
 
   const userLocationRef = useRef<{ lat: number; lng: number } | null>(null);
   userLocationRef.current = userLocation;
 
   // True Fullscreen Toggle Handler (Native Screen API + CSS Stacking Override)
+  /** The add and restore windows sit outside the map, so they are hidden while it fills the screen. */
+  const leaveFullscreen = () => {
+    setIsFullscreen(false);
+    document.body.classList.remove("map-fullscreen-active");
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  };
+
   const handleToggleFullscreen = async () => {
     if (!isFullscreen) {
       setIsFullscreen(true);
@@ -578,7 +515,6 @@ export default function GoogleMapClient({
       activeInfoWindowRef.current = null;
       currentOpenPointIdRef.current = null;
     }
-    setSelectedPoint(null);
 
     // Reset all filters so that all nearby client businesses and leads are visible
     setFilters({
@@ -673,7 +609,7 @@ export default function GoogleMapClient({
         marker.setPosition(next);
         if (projection) {
           const { clientWidth: width, clientHeight: height } = map.getDiv();
-          if (leftView(pixel(previous), pixel(next), { width, height })) map.panTo(next);
+          if (leftView(pixel(previous), pixel(next), { width, height, top: mapTopInset(map.getDiv()) })) map.panTo(next);
         }
       }
       setUserLocation({ lat, lng });
@@ -728,8 +664,7 @@ export default function GoogleMapClient({
           lines.forEach((line) => line.forEach(([lng, lat]) => bounds.extend({ lat, lng })));
           bounds.extend({ lat: startLat, lng: startLng });
           bounds.extend({ lat: destLat, lng: destLng });
-          // Extra room at the bottom keeps the route clear of the Distance & Time card
-          map.fitBounds(bounds, { top: 60, bottom: 220, left: 60, right: 60 });
+          map.fitBounds(bounds, routePadding(map.getDiv()));
           return;
         }
       } catch (err: any) {
@@ -781,11 +716,8 @@ export default function GoogleMapClient({
 
   // Road Route calculation starting from current user location
   const handleCalculateRoute = useCallback(
-    async (targetPoint?: UnifiedMapPoint) => {
-      const pt = targetPoint || selectedPointRef.current;
-      if (!pt || !mapInstanceRef.current || !window.google) return;
-
-      setSelectedPoint(pt);
+    async (pt: UnifiedMapPoint) => {
+      if (!mapInstanceRef.current || !window.google) return;
 
       const currentUserLocation = userLocationRef.current;
       // If userLocation is already available, calculate directly from user's current location!
@@ -844,7 +776,6 @@ export default function GoogleMapClient({
         toast.error(res.error);
       } else {
         toast.success(`‘${target.name}’ has been successfully restored!`);
-        setSelectedPoint((prev) => (prev ? { ...prev, isArchived: false, markerColor: "green" } : null));
         setProspects((prev) =>
           prev.map((p) =>
             p.clientBusinessId === target.id || p.id === target.id
@@ -859,6 +790,7 @@ export default function GoogleMapClient({
           entry.point.isClient = true;
           entry.marker.setIcon(getMarkerIcon("green", entry.point.category));
           entry.marker.setTitle(`${target.name} (🟢 Ordered - ${entry.point.orderCount} Orders)`);
+          if (currentOpenPointIdRef.current === target.id) openPointInfoWindow(entry.point, entry.marker);
         }
         setRestoringTarget(null);
         router.refresh();
@@ -934,6 +866,8 @@ export default function GoogleMapClient({
         mapTypeControl: false,
         streetViewControl: false,
         fullscreenControl: false,
+        // One finger moves the map on phones, where it fills the screen
+        gestureHandling: window.matchMedia("(max-width: 1023px)").matches ? "greedy" : "auto",
       };
       if (mapId && mapId !== "DEMO_MAP_ID") {
         mapOptions.mapId = mapId;
@@ -1018,7 +952,7 @@ export default function GoogleMapClient({
       if (!singleInfoWindowRef.current) {
         singleInfoWindowRef.current = new window.google.maps.InfoWindow({
           maxWidth: 280,
-          disableAutoPan: false,
+          disableAutoPan: true, // Google does not know about our floating search bar, so we pan ourselves
         });
         singleInfoWindowRef.current.addListener("closeclick", () => {
           activeInfoWindowRef.current = null;
@@ -1027,13 +961,56 @@ export default function GoogleMapClient({
       }
 
       const infoWindow = singleInfoWindowRef.current;
-      const sanitizedId = pt.id.replace(/[^a-zA-Z0-9_-]/g, "_");
-      const closeBtnId = `google-close-btn-${sanitizedId}`;
-      const routeBtnId = `google-route-btn-${sanitizedId}`;
-      const viewBtnId = `google-view-btn-${sanitizedId}`;
-      const infoContent = buildGoogleInfoWindowHtml(pt, closeBtnId, routeBtnId, viewBtnId);
+      const closePopup = () => {
+        infoWindow.close();
+        if (activeInfoWindowRef.current === infoWindow) {
+          activeInfoWindowRef.current = null;
+          currentOpenPointIdRef.current = null;
+        }
+      };
+      const content = buildMapPopup(pt, {
+        canAddBusiness,
+        onView: () => {
+          closePopup();
+          leaveFullscreen();
+          router.push(`/dashboard/businesses/${pt.id}`);
+        },
+        onRoute: () => {
+          closePopup();
+          handleCalculateRoute(pt);
+        },
+        onConvert: () => {
+          leaveFullscreen();
+          setAddFromMapPreset({
+            name: pt.name,
+            category: pt.category,
+            address: pt.address,
+            area: pt.area,
+            district: pt.district,
+            latitude: pt.latitude,
+            longitude: pt.longitude,
+            phoneRaw: pt.phoneRaw,
+          });
+        },
+        onRestore: () => {
+          leaveFullscreen();
+          setRestoringTarget(pt);
+        },
+      });
 
-      infoWindow.setContent(infoContent);
+      // Google's own close button is hidden by our styles
+      const closeBtn = document.createElement("button");
+      closeBtn.type = "button";
+      closeBtn.className = "map-popup-close-btn";
+      closeBtn.textContent = "✕";
+      closeBtn.setAttribute("aria-label", "Close");
+      closeBtn.onclick = (e) => {
+        e.stopPropagation();
+        closePopup();
+      };
+      content.append(closeBtn);
+
+      infoWindow.setContent(content);
 
       if (marker) {
         marker.setVisible(true);
@@ -1042,6 +1019,14 @@ export default function GoogleMapClient({
         }
       }
 
+      window.google.maps.event.addListenerOnce(infoWindow, "domready", () => {
+        requestAnimationFrame(() => {
+          const box = content.closest<HTMLElement>(".gm-style-iw-c");
+          if (!box) return;
+          const [x, y] = panToFit(map.getDiv(), box);
+          if (x !== 0 || y !== 0) map.panBy(x, y);
+        });
+      });
       infoWindow.setPosition({ lat: pt.latitude, lng: pt.longitude });
 
       if (marker) {
@@ -1059,50 +1044,8 @@ export default function GoogleMapClient({
 
       activeInfoWindowRef.current = infoWindow;
       currentOpenPointIdRef.current = pt.id;
-      setSelectedPoint(pt);
-
-      window.google.maps.event.addListenerOnce(infoWindow, "domready", () => {
-        const closeBtn = document.getElementById(closeBtnId);
-        if (closeBtn) {
-          closeBtn.onclick = (e) => {
-            e.stopPropagation();
-            infoWindow.close();
-            if (activeInfoWindowRef.current === infoWindow) {
-              activeInfoWindowRef.current = null;
-              currentOpenPointIdRef.current = null;
-            }
-          };
-        }
-        const viewBtn = document.getElementById(viewBtnId);
-        if (viewBtn) {
-          viewBtn.onclick = (e) => {
-            if (e.metaKey || e.ctrlKey || e.shiftKey) return;
-            e.preventDefault();
-            infoWindow.close();
-            if (activeInfoWindowRef.current === infoWindow) {
-              activeInfoWindowRef.current = null;
-              currentOpenPointIdRef.current = null;
-            }
-            if (document.fullscreenElement) { try { document.exitFullscreen(); } catch (err) {} }
-            document.body.classList.remove("map-fullscreen-active");
-            router.push(`/dashboard/businesses/${pt.id}`);
-          };
-        }
-        const btn = document.getElementById(routeBtnId);
-        if (btn) {
-          btn.onclick = (e) => {
-            e.stopPropagation();
-            infoWindow.close();
-            if (activeInfoWindowRef.current === infoWindow) {
-              activeInfoWindowRef.current = null;
-              currentOpenPointIdRef.current = null;
-            }
-            handleCalculateRoute(pt);
-          };
-        }
-      });
     },
-    [handleCalculateRoute]
+    [handleCalculateRoute, canAddBusiness, router] // eslint-disable-line react-hooks/exhaustive-deps
   );
 
   // Render / sync green DB client markers (reconciled differentially to preserve open popups)
@@ -1282,9 +1225,6 @@ export default function GoogleMapClient({
       if (!mapInstanceRef.current || !window.google) return;
       const map = mapInstanceRef.current;
 
-      // Always update sidebar immediately
-      setSelectedPoint(pt);
-
       // Reset any active filters that would hide this business
       setFilters((prev) => {
         const next = { ...prev };
@@ -1411,7 +1351,6 @@ export default function GoogleMapClient({
         activeInfoWindowRef.current = null;
         currentOpenPointIdRef.current = null;
       }
-      setSelectedPoint(null);
 
       const coords = getDistrictCoordinates(newFilters.district);
       if (coords && mapInstanceRef.current) {
@@ -1455,29 +1394,21 @@ export default function GoogleMapClient({
       />
       </div>
 
-      {/* Notification banner */}
-      {(scanMessage || conversionSuccess || locationError) && (
-        <div className="flex items-center justify-between p-3.5 rounded-xl bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/20 text-xs text-blue-900 dark:text-blue-200 font-medium">
-          <span>{conversionSuccess || scanMessage || locationError}</span>
-          <button
-            onClick={() => {
-              setScanMessage(null);
-              setConversionSuccess(null);
-              setLocationError(null);
-            }}
-            className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-sm ml-2"
-          >
-            ✕
-          </button>
-        </div>
-      )}
+      <MapNotice
+        message={conversionSuccess || scanMessage || locationError}
+        onClose={() => {
+          setScanMessage(null);
+          setConversionSuccess(null);
+          setLocationError(null);
+        }}
+      />
 
-      {/* Map + Sidebar Layout */}
-      <div className="grid grid-cols-1 lg:grid-cols-[1fr_360px] gap-4 min-h-130">
+      {/* Map */}
+      <div className="grid grid-cols-1 lg:min-h-130">
         {/* Map Canvas */}
         <div
           ref={mapCanvasRef}
-          className={`relative rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-lg min-h-[max(27.5rem,70svh)] sm:min-h-135 ${
+          className={`overflow-hidden max-lg:fixed max-lg:inset-x-0 max-lg:top-0 max-lg:bottom-(--mobile-nav-height) max-lg:z-10 lg:relative lg:rounded-2xl lg:border border-slate-200 dark:border-slate-800 lg:shadow-lg lg:min-h-135 ${
             isFullscreen
               ? "map-canvas-fullscreen"
               : ""
@@ -1486,7 +1417,7 @@ export default function GoogleMapClient({
           <div
             ref={mapContainerRef}
             className={`w-full bg-slate-100 dark:bg-slate-900 ${
-              isFullscreen ? "h-screen min-h-screen" : "h-full min-h-[max(27.5rem,70svh)] sm:min-h-135"
+              isFullscreen ? "h-screen min-h-screen" : "h-full lg:min-h-135"
             }`}
           />
 
@@ -1510,7 +1441,8 @@ export default function GoogleMapClient({
           )}
 
           {/* Floating Action Button: Scan Nearby Area */}
-          <div className="absolute top-4 left-4 z-20">
+          {/* On phones the search bar is at the top and the route card needs the bottom */}
+          <div className={`absolute left-4 z-20 max-lg:bottom-8 lg:top-4 ${trip ? "max-lg:hidden" : ""}`}>
             <button
               onClick={handleLocateMe}
               disabled={isScanning || isLocating}
@@ -1537,7 +1469,7 @@ export default function GoogleMapClient({
           <button
             onClick={handleMyLocation}
             disabled={isLocating}
-            className="absolute bottom-4 right-4 z-20 w-11 h-11 rounded-xl bg-white/95 dark:bg-slate-900/95 hover:bg-white dark:hover:bg-slate-900 border border-slate-200 dark:border-slate-700/80 text-slate-800 dark:text-slate-100 shadow-xl backdrop-blur-md transition-all flex items-center justify-center cursor-pointer active:scale-95 disabled:opacity-50"
+            className="absolute bottom-4 max-lg:bottom-8 right-4 z-20 w-11 h-11 rounded-xl bg-white/95 dark:bg-slate-900/95 hover:bg-white dark:hover:bg-slate-900 border border-slate-200 dark:border-slate-700/80 text-slate-800 dark:text-slate-100 shadow-xl backdrop-blur-md transition-all flex items-center justify-center cursor-pointer active:scale-95 disabled:opacity-50"
             title="আমার বর্তমান অবস্থান দেখাও (My Current Location)"
           >
             {isLocating ? (
@@ -1577,7 +1509,7 @@ export default function GoogleMapClient({
 
           {/* Bottom-Left: Enter Fullscreen Button (hidden when in fullscreen mode; mobile shows icon only) */}
           {!isFullscreen && (
-            <div className="absolute bottom-4 left-4 z-20 flex items-center gap-2">
+            <div className="absolute bottom-4 left-4 z-20 hidden lg:flex items-center gap-2">
               <button
                 type="button"
                 onClick={handleToggleFullscreen}
@@ -1606,235 +1538,8 @@ export default function GoogleMapClient({
               trip={trip}
               from={trip.status === "fixed" && !userLocation ? "Central Hub (Dhaka)" : "📍 আপনার অবস্থান"}
               onClose={handleClearRoute}
-              // On small full screens the business card takes the bottom, so this one goes up
-              className={isFullscreen && selectedPoint ? "top-28 lg:top-auto lg:bottom-4" : "bottom-4"}
             />
           )}
-          {/* Floating Business Card in Fullscreen Mode */}
-          {isFullscreen && selectedPoint && (
-            <div className="absolute bottom-18 right-4 z-20 max-w-sm w-[calc(100%-2rem)] sm:w-80 p-4 rounded-2xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200 dark:border-slate-800 shadow-2xl space-y-3 animate-fade-in">
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5 mb-1">
-                    <span
-                      className={`w-2.5 h-2.5 rounded-full shrink-0 ${
-                        selectedPoint.markerColor === "green"
-                          ? "bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.7)]"
-                          : selectedPoint.markerColor === "yellow"
-                          ? "bg-yellow-400 shadow-[0_0_8px_rgba(250,204,21,0.8)]"
-                          : selectedPoint.markerColor === "gray" || selectedPoint.isArchived
-                          ? "bg-slate-400"
-                          : "bg-rose-500"
-                      }`}
-                    />
-                    <h4 className="font-bold text-slate-900 dark:text-slate-100 text-sm truncate">
-                      {selectedPoint.name}
-                    </h4>
-                  </div>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                    {selectedPoint.category} • {selectedPoint.address}
-                  </p>
-                  <div className="mt-1">
-                    <span
-                      className={`font-semibold px-2 py-0.5 rounded-full text-[10px] inline-block ${
-                        selectedPoint.markerColor === "green"
-                          ? "bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/20"
-                          : selectedPoint.markerColor === "yellow"
-                          ? "bg-yellow-50 dark:bg-yellow-500/10 text-yellow-700 dark:text-yellow-400 border border-yellow-300 dark:border-yellow-500/20"
-                          : selectedPoint.markerColor === "gray" || selectedPoint.isArchived
-                          ? "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700"
-                          : "bg-rose-50 dark:bg-rose-500/10 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-500/20"
-                      }`}
-                    >
-                      {selectedPoint.markerColor === "green"
-                        ? `🟢 Ordered (${selectedPoint.orderCount} Orders)`
-                        : selectedPoint.markerColor === "yellow"
-                        ? `🟡 ${selectedPoint.pendingOrderCount} Pending (${selectedPoint.orderCount} Orders)`
-                        : selectedPoint.markerColor === "gray" || selectedPoint.isArchived
-                        ? `📁 Archived (${selectedPoint.orderCount} Past Orders)`
-                        : selectedPoint.isClient
-                        ? "🔴 In DB (0 Orders)"
-                        : "🔴 New Prospect"}
-                    </span>
-                  </div>
-                </div>
-                <button
-                  onClick={() => setSelectedPoint(null)}
-                  className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-                  title="Close card"
-                >
-                  ✕
-                </button>
-              </div>
-
-              {selectedPoint.markerColor === "green" || selectedPoint.markerColor === "yellow" ? (
-                <Link
-                  href={`/dashboard/businesses/${selectedPoint.id}`}
-                  className="w-full py-2.5 px-3 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold text-center transition-all flex items-center justify-center gap-1.5 shadow-md shadow-emerald-600/30 cursor-pointer"
-                >
-                  <span>🏢 View Business &amp; Orders</span>
-                  <span>→</span>
-                </Link>
-              ) : selectedPoint.markerColor === "gray" || selectedPoint.isArchived ? (
-                <Link
-                  href={`/dashboard/businesses/${selectedPoint.id}`}
-                  className="w-full py-2.5 px-3 bg-slate-700 hover:bg-slate-600 text-white rounded-xl text-xs font-semibold text-center transition-all flex items-center justify-center gap-1.5 cursor-pointer"
-                >
-                  <span>📁 View Historical Records</span>
-                  <span>→</span>
-                </Link>
-              ) : canAddBusiness ? (
-                <button
-                  onClick={() => setAddFromMapPreset({
-                    name: selectedPoint.name,
-                    category: selectedPoint.category,
-                    address: selectedPoint.address,
-                    area: selectedPoint.area,
-                    district: selectedPoint.district,
-                    latitude: selectedPoint.latitude,
-                    longitude: selectedPoint.longitude,
-                    phoneRaw: selectedPoint.phoneRaw,
-                  })}
-                  className="w-full py-2.5 px-3 bg-rose-600 hover:bg-rose-500 text-white rounded-xl text-xs font-bold text-center transition-all flex items-center justify-center gap-1.5 shadow-md shadow-rose-600/30 cursor-pointer"
-                >
-                  <span>➕ Convert to Client</span>
-                </button>
-              ) : null}
-            </div>
-          )}
-        </div>
-
-        {/* Sidebar: Selected Pin Details & Prospect Conversion */}
-        <div className={`flex flex-col gap-4 ${isFullscreen ? "hidden" : ""}` }>
-          <div className="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm space-y-4">
-            <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider">
-              Client Account Details
-            </h3>
-
-            {selectedPoint ? (
-              <div className="space-y-4">
-                <div>
-                  <div className="flex items-center gap-2 mb-1">
-                    <span
-                      className={`w-3 h-3 rounded-full shrink-0 ${
-                        selectedPoint.markerColor === "green"
-                          ? "bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.7)]"
-                          : selectedPoint.markerColor === "yellow"
-                          ? "bg-yellow-400 shadow-[0_0_8px_rgba(250,204,21,0.8)]"
-                          : selectedPoint.markerColor === "gray" || selectedPoint.isArchived
-                          ? "bg-slate-400 shadow-[0_0_8px_rgba(100,116,139,0.7)]"
-                          : "bg-rose-500 shadow-[0_0_8px_rgba(239,68,68,0.7)]"
-                      }`}
-                    />
-                    <h4 className="font-bold text-slate-900 dark:text-slate-100 text-base leading-snug">
-                      {selectedPoint.name}
-                    </h4>
-                  </div>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
-                    {selectedPoint.category} • {selectedPoint.address}
-                  </p>
-                </div>
-
-                <div className="p-3.5 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/60 rounded-xl text-xs space-y-2 text-slate-700 dark:text-slate-300">
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-500 dark:text-slate-400">Order Status:</span>
-                    <span
-                      className={`font-semibold px-2 py-0.5 rounded-full text-[11px] ${
-                        selectedPoint.markerColor === "green"
-                          ? "bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/20"
-                          : selectedPoint.markerColor === "yellow"
-                          ? "bg-yellow-50 dark:bg-yellow-500/10 text-yellow-700 dark:text-yellow-400 border border-yellow-300 dark:border-yellow-500/20"
-                          : selectedPoint.markerColor === "gray" || selectedPoint.isArchived
-                          ? "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700"
-                          : "bg-rose-50 dark:bg-rose-500/10 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-500/20"
-                      }`}
-                    >
-                      {selectedPoint.markerColor === "green"
-                        ? `🟢 Ordered (${selectedPoint.orderCount} Orders)`
-                        : selectedPoint.markerColor === "yellow"
-                        ? `🟡 ${selectedPoint.pendingOrderCount} Pending (${selectedPoint.orderCount} Orders)`
-                        : selectedPoint.markerColor === "gray" || selectedPoint.isArchived
-                        ? `📁 Archived (${selectedPoint.orderCount} Past Orders)`
-                        : selectedPoint.isClient
-                        ? "🔴 In DB (0 Orders)"
-                        : "🔴 New Prospect (0 Orders)"}
-                    </span>
-                  </div>
-
-                  <div>
-                    <span className="text-slate-500 dark:text-slate-400">Coordinates:</span>{" "}
-                    <span className="font-mono text-[11px] text-slate-600 dark:text-slate-400">
-                      {selectedPoint.latitude.toFixed(5)}, {selectedPoint.longitude.toFixed(5)}
-                    </span>
-                  </div>
-
-                  {selectedPoint.phoneRaw && (
-                    <div>
-                      <span className="text-slate-500 dark:text-slate-400">Phone:</span>{" "}
-                      <span className="font-mono font-semibold"><PhoneLink phone={selectedPoint.phoneRaw} /></span>
-                    </div>
-                  )}
-                </div>
-
-                <div className="flex flex-col gap-2 pt-1">
-                  {selectedPoint.markerColor === "green" || selectedPoint.markerColor === "yellow" ? (
-                    <Link
-                      href={`/dashboard/businesses/${selectedPoint.id}`}
-                      className="w-full py-2.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-center transition-all cursor-pointer"
-                    >
-                      View Account &amp; Orders →
-                    </Link>
-                  ) : selectedPoint.markerColor === "gray" || selectedPoint.isArchived ? (
-                    <div className="space-y-2">
-                      <button
-                        onClick={() => setRestoringTarget(selectedPoint)}
-                        className="w-full py-2.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-bold shadow-md shadow-blue-600/30 transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-95"
-                      >
-                        <span>🔄</span>
-                        <span>Re-activate / Restore Account</span>
-                      </button>
-                      <Link
-                        href={`/dashboard/businesses/${selectedPoint.id}`}
-                        className="w-full py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-center transition-all cursor-pointer block"
-                      >
-                        View Historical Records →
-                      </Link>
-                    </div>
-                  ) : canAddBusiness ? (
-                    <button
-                      onClick={() =>
-                        setAddFromMapPreset({
-                          name: selectedPoint.name,
-                          category: selectedPoint.category,
-                          address: selectedPoint.address,
-                          area: selectedPoint.area,
-                          district: selectedPoint.district,
-                          latitude: selectedPoint.latitude,
-                          longitude: selectedPoint.longitude,
-                          phoneRaw: selectedPoint.phoneRaw,
-                        })
-                      }
-                      className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold shadow-md shadow-emerald-600/30 transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-95"
-                    >
-                      ➕ Convert to Client
-                    </button>
-                  ) : (
-                    <div className="w-full py-2 px-3 bg-slate-100 dark:bg-slate-800 rounded-xl text-center text-xs text-slate-500 dark:text-slate-400 font-medium border border-slate-200 dark:border-slate-700">
-                      Prospect Lead (View Only)
-                    </div>
-                  )}
-                </div>
-              </div>
-            ) : (
-              <div className="text-center py-10 px-4 space-y-2">
-                <span className="text-3xl">🗺️</span>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Click any <strong className="text-emerald-600">Green</strong>, <strong className="text-yellow-600">Yellow</strong>, <strong className="text-slate-500">Gray</strong>, or <strong className="text-rose-600">Red</strong> pin to inspect the business. Red pins can be converted to a client.
-                </p>
-              </div>
-            )}
-          </div>
-
         </div>
       </div>
 
@@ -1843,7 +1548,7 @@ export default function GoogleMapClient({
         <AddBusinessFromMapModal
           preset={addFromMapPreset}
           onClose={() => setAddFromMapPreset(null)}
-          onSuccess={(name, newId) => {
+          onSuccess={(name, newId, phone) => {
             setConversionSuccess(`✅ "${name}" has been converted to client successfully!`);
             // Remove from prospect leads
             setProspects((prev) => prev.filter((p) => p.name.toLowerCase() !== name.toLowerCase()));
@@ -1856,7 +1561,7 @@ export default function GoogleMapClient({
                 area: addFromMapPreset.area || "Dhaka",
                 district: addFromMapPreset.district || "Dhaka",
                 address: addFromMapPreset.address || "Address on record",
-                phoneRaw: addFromMapPreset.phoneRaw || null,
+                phoneRaw: phone || addFromMapPreset.phoneRaw || null,
                 latitude: addFromMapPreset.latitude,
                 longitude: addFromMapPreset.longitude,
                 isClient: true,
@@ -1864,7 +1569,11 @@ export default function GoogleMapClient({
                 markerColor: "green",
               };
               setConvertedClients((prev) => [...prev, newClientPoint]);
-              setSelectedPoint(newClientPoint);
+              // Swap the lead's popup for the new client's
+              activeInfoWindowRef.current?.close();
+              activeInfoWindowRef.current = null;
+              currentOpenPointIdRef.current = null;
+              pendingSelectedPointIdRef.current = newClientPoint.id;
             }
           }}
         />
