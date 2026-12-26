@@ -33,6 +33,7 @@ import {
   type LocationSuggestion,
   type CachedBusinessResolution,
 } from "@/actions/import";
+import { GoogleMapLogo, OpenStreetMapLogo } from "@/components/ui/MapLogos";
 import Link from "next/link";
 
 export default function ImportManagerClient() {
@@ -807,13 +808,13 @@ export default function ImportManagerClient() {
                 </div>
                 <div>
                   <h4 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                    Geospatial Mapping Engine
+                    Choose a Map
                     <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-500/10 text-blue-700 dark:text-blue-400 border border-blue-200 dark:border-blue-500/20">
-                      Step 1: Choose Engine
+                      Step 1
                     </span>
                   </h4>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Select which mapping engine will geocode addresses and generate GPS coordinates.
+                    Pick which map to use for finding each address.
                   </p>
                 </div>
               </div>
@@ -832,7 +833,7 @@ export default function ImportManagerClient() {
               >
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                    <span className="text-base">🗺️</span> Dual Engine (Recommended)
+                    <span className="text-base">🗺️</span> Both Maps (Recommended)
                   </span>
                   {geocodeEngine === "BOTH" ? (
                     <CheckCircle2 className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
@@ -841,7 +842,7 @@ export default function ImportManagerClient() {
                   )}
                 </div>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
-                  Google Maps Official + OpenStreetMap. Automatically verifies pins for both map engines simultaneously.
+                  Google Map + Open Street Map. Finds each address on both maps at once.
                 </p>
               </button>
 
@@ -857,7 +858,7 @@ export default function ImportManagerClient() {
               >
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                    <span className="text-base">📍</span> Google Maps Official
+                    <GoogleMapLogo className="w-4 h-4" /> Google Map
                   </span>
                   {geocodeEngine === "GOOGLE" ? (
                     <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
@@ -882,7 +883,7 @@ export default function ImportManagerClient() {
               >
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                    <span className="text-base">🌐</span> OpenStreetMap (Geoapify)
+                    <OpenStreetMapLogo className="w-4 h-4" /> Open Street Map
                   </span>
                   {geocodeEngine === "GEOAPIFY" ? (
                     <CheckCircle2 className="w-4 h-4 text-purple-600 dark:text-purple-400 shrink-0" />
@@ -891,7 +892,7 @@ export default function ImportManagerClient() {
                   )}
                 </div>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
-                  Open-source MapLibre & Geoapify geocoder. 100% free with zero Google Cloud API quota usage.
+                  Open-source map search. 100% free with zero Google Cloud API quota usage.
                 </p>
               </button>
             </div>
@@ -1257,7 +1258,7 @@ export default function ImportManagerClient() {
                               </span>
                               {row.googleLatitude && row.osmLatitude ? (
                                 <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-bold bg-blue-50 dark:bg-blue-500/10 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-500/20">
-                                  Dual Engine
+                                  Both Maps
                                 </span>
                               ) : row.googleLatitude ? (
                                 <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/20">
@@ -1265,7 +1266,7 @@ export default function ImportManagerClient() {
                                 </span>
                               ) : row.osmLatitude ? (
                                 <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-bold bg-purple-50 dark:bg-purple-500/10 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-500/20">
-                                  OSM Pin
+                                  Open Street Map Pin
                                 </span>
                               ) : null}
                             </div>
@@ -1441,7 +1442,7 @@ export default function ImportManagerClient() {
               ) : (
                 <div className="py-6 text-center text-xs text-slate-400">
                   {isSearchingLocation
-                    ? "Searching OpenStreetMap & Geoapify..."
+                    ? "Searching Open Street Map..."
                     : "Type a location name and click Search."}
                 </div>
               )}

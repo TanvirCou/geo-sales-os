@@ -2,6 +2,7 @@
 
 import { useState, useTransition, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
+import { GoogleMapLogo, OpenStreetMapLogo } from "@/components/ui/MapLogos";
 import Link from "next/link";
 import { hasPermission } from "@/lib/permissions";
 import { Pagination } from "@/components/ui/Pagination";
@@ -31,10 +32,10 @@ import {
   Edit,
   Eye,
   RotateCcw,
-  Navigation,
   X,
   Phone,
 } from "lucide-react";
+import { PhoneLink } from "@/components/ui/PhoneLink";
 
 interface BusinessItem {
   id: string;
@@ -260,7 +261,7 @@ export default function BusinessListClient({
     setFormLng(item.longitude.toFixed(6));
     setShowAddressSuggestions(false);
 
-    const providerLabel = item.provider === "GOOGLE" ? "Google Maps" : "OpenStreetMap";
+    const providerLabel = item.provider === "GOOGLE" ? "Google Map" : "Open Street Map";
     setGeocodeFeedback({
       text: `📍 ${providerLabel} Pin Locked: (${item.latitude.toFixed(4)}, ${item.longitude.toFixed(4)}) — Ready on Map!`,
       success: true,
@@ -336,10 +337,10 @@ export default function BusinessListClient({
 
         const engineText =
           res.providerUsed === "BOTH"
-            ? "Dual Engine (Google + OSM)"
+            ? "Google Map + Open Street Map"
             : res.providerUsed === "GOOGLE"
-            ? "Google Maps"
-            : "OpenStreetMap";
+            ? "Google Map"
+            : "Open Street Map";
 
         setGeocodeFeedback({
           text: `📍 ${engineText} Pin Locked: (${res.latitude.toFixed(4)}, ${res.longitude.toFixed(4)}) — Ready on Map!`,
@@ -842,7 +843,7 @@ export default function BusinessListClient({
                     {b.area || "Unspecified"}, {b.district || "Dhaka"}
                   </td>
                   <td className="px-4 py-3.5 font-mono text-slate-600 dark:text-slate-300 text-xs whitespace-nowrap">
-                    {b.phoneRaw || "—"}
+                    {b.phoneRaw ? <PhoneLink phone={b.phoneRaw} /> : "—"}
                   </td>
                   <td className="px-4 py-3.5 whitespace-nowrap">
                     {b.latitude != null && b.longitude != null ? (
@@ -953,7 +954,7 @@ export default function BusinessListClient({
                   {b.phoneRaw ? (
                     <span className="flex items-center gap-1.5">
                       <Phone className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                      <span>{b.phoneRaw}</span>
+                      <span><PhoneLink phone={b.phoneRaw} /></span>
                     </span>
                   ) : (
                     <span className="text-slate-400 italic">No phone</span>
@@ -1235,7 +1236,7 @@ export default function BusinessListClient({
                                   : "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300"
                               }`}
                             >
-                              {item.provider === "GOOGLE" ? "Google" : "OSM"}
+                              {item.provider === "GOOGLE" ? "Google Map" : "Open Street Map"}
                             </span>
                           </div>
                           <div className="flex items-center gap-2 mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
@@ -1529,8 +1530,8 @@ export default function BusinessListClient({
                 className="w-full px-3 py-1.5 text-left text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-blue-50 dark:hover:bg-blue-900/20 hover:text-blue-600 dark:hover:text-blue-400 flex items-center justify-between transition-colors group"
               >
                 <span className="flex items-center gap-2">
-                  <MapPin className="w-3.5 h-3.5 text-blue-500 shrink-0" />
-                  <span>View on Google Maps</span>
+                  <GoogleMapLogo className="w-4 h-4 shrink-0" />
+                  <span>View on Google Map</span>
                 </span>
               </Link>
 
@@ -1543,8 +1544,8 @@ export default function BusinessListClient({
                 className="w-full px-3 py-1.5 text-left text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-emerald-50 dark:hover:bg-emerald-900/20 hover:text-emerald-600 dark:hover:text-emerald-400 flex items-center justify-between transition-colors group"
               >
                 <span className="flex items-center gap-2">
-                  <Navigation className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                  <span>View on MapLibre</span>
+                  <OpenStreetMapLogo className="w-4 h-4 shrink-0" />
+                  <span>View on Open Street Map</span>
                 </span>
               </Link>
             </div>

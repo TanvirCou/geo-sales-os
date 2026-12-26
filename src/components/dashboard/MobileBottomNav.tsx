@@ -1,5 +1,6 @@
 "use client";
 
+import { GoogleMapLogo, OpenStreetMapLogo } from "@/components/ui/MapLogos";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
@@ -198,7 +199,7 @@ export function MobileBottomNav({
               </Link>
 
               <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 px-3 py-1 pt-2">
-                Dual Geospatial Engines
+                Maps
               </div>
               <Link
                 href="/dashboard/map/google"
@@ -209,13 +210,10 @@ export function MobileBottomNav({
                     : "text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
                 }`}
               >
-                <span className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-                  🌐
+                <span className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800">
+                  <GoogleMapLogo className="w-5 h-5" />
                 </span>
-                <div className="flex flex-col">
-                  <span>Google Maps Engine</span>
-                  <span className="text-[10px] text-slate-500 dark:text-slate-400">Google JS API live pins</span>
-                </div>
+                <span>Google Map</span>
               </Link>
 
               <Link
@@ -227,13 +225,10 @@ export function MobileBottomNav({
                     : "text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
                 }`}
               >
-                <span className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-                  🗺️
+                <span className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800">
+                  <OpenStreetMapLogo className="w-5 h-5" />
                 </span>
-                <div className="flex flex-col">
-                  <span>MapLibre + Geoapify Engine</span>
-                  <span className="text-[10px] text-slate-500 dark:text-slate-400">Open OSM tiles & live routing</span>
-                </div>
+                <span>Open Street Map</span>
               </Link>
 
               <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 px-3 py-1 pt-2">

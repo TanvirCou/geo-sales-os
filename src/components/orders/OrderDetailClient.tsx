@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import Link from "next/link";
+import { OpenStreetMapLogo } from "@/components/ui/MapLogos";
 import { useRouter } from "next/navigation";
 import { cancelOrder, deleteOrder } from "@/actions/orders";
 import { hasPermission } from "@/lib/permissions";
@@ -21,6 +22,7 @@ import {
 } from "lucide-react";
 
 import { OrderStatus } from "@prisma/client";
+import { PhoneLink } from "@/components/ui/PhoneLink";
 
 interface OrderItemData {
   id: string;
@@ -48,6 +50,9 @@ interface OrderDetailData {
     contactName?: string | null;
     latitude?: number | null;
     longitude?: number | null;
+    osmLatitude?: number | null;
+    osmLongitude?: number | null;
+    osmFormattedAddress?: string | null;
   };
   orderedAt: string | null;
   status: OrderStatus;
@@ -79,8 +84,11 @@ export default function OrderDetailClient({
       ? order.business.area
       : order.business.address || order.business.area || "Not Specified";
 
+  // The Open Street Map pin, or the main location when the business has none (same as its own page)
+  const mapPinLatitude = order.business.osmLatitude ?? order.business.latitude;
+  const mapPinLongitude = order.business.osmLongitude ?? order.business.longitude;
   const mapPinAddressText =
-    order.business.address || `${order.business.district || "Dhaka"}, Bangladesh`;
+    order.business.osmFormattedAddress || order.business.address || `${order.business.district || "Dhaka"}, Bangladesh`;
 
   // Confirmation Modals
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
@@ -284,7 +292,7 @@ export default function OrderDetailClient({
               <span>Client Phone</span>
             </span>
             <p className="font-semibold text-slate-800 dark:text-slate-200 mt-1 text-sm font-mono">
-              {order.business.phoneRaw || "—"}
+              {order.business.phoneRaw ? <PhoneLink phone={order.business.phoneRaw} /> : "—"}
             </p>
           </div>
 
@@ -310,7 +318,7 @@ export default function OrderDetailClient({
           <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/60 space-y-1">
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
               <Building2 className="w-3.5 h-3.5 text-blue-500" />
-              <span>Physical / Delivery Address (আসল ঠিকানা)</span>
+              <span>Physical / Delivery Address</span>
             </span>
             <p className="text-slate-800 dark:text-slate-200 font-medium leading-relaxed">
               {physicalAddressText}
@@ -319,14 +327,14 @@ export default function OrderDetailClient({
 
           <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/60 space-y-1">
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-              <MapPin className="w-3.5 h-3.5 text-rose-500" />
-              <span>Map Geolocation & Pin (ম্যাপ পিন লোকেশন)</span>
+              <OpenStreetMapLogo className="w-4 h-4" />
+              <span>Open Street Map</span>
             </span>
             <p className="text-slate-800 dark:text-slate-200 font-medium leading-relaxed">
               {mapPinAddressText}
-              {order.business.latitude != null && order.business.longitude != null && (
+              {mapPinLatitude != null && mapPinLongitude != null && (
                 <span className="font-mono text-xs text-slate-500 block mt-0.5">
-                  [{order.business.latitude.toFixed(6)}, {order.business.longitude.toFixed(6)}]
+                  [{mapPinLatitude.toFixed(6)}, {mapPinLongitude.toFixed(6)}]
                 </span>
               )}
             </p>
@@ -441,19 +449,19 @@ export default function OrderDetailClient({
               ৳
             </div>
             <h4 className="text-base font-bold text-slate-900 dark:text-slate-100">
-              Direct Total Amount Invoice (Lump-sum / Excel Import)
+              Total Amount Only
             </h4>
             <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto leading-relaxed">
               {order.totalBdt != null && order.totalBdt > 0 ? (
                 <>
-                  This order was recorded as a direct lump-sum invoice of{" "}
+                  The total for this order is{" "}
                   <strong className="text-slate-900 dark:text-white font-mono">
                     BDT {order.totalBdt.toLocaleString("en-US", { minimumFractionDigits: 2 })}
                   </strong>
-                  . No individual SKU product line items were specified.
+                  . No product list was added.
                 </>
               ) : (
-                "This order was recorded without line items or specified price."
+                "No product list or price was added to this order."
               )}
             </p>
           </div>

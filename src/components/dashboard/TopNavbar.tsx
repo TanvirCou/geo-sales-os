@@ -49,14 +49,14 @@ function getBreadcrumbs(pathname: string): BreadcrumbItem[] {
   }
   if (pathname === "/dashboard/map/google") {
     return [
-      { label: "Map Engine", href: "/dashboard/map/geoapify" },
-      { label: "Google Maps" },
+      { label: "Maps", href: "/dashboard/map/geoapify" },
+      { label: "Google Map" },
     ];
   }
   if (pathname.startsWith("/dashboard/map")) {
     return [
-      { label: "Map Engine", href: "/dashboard/map/geoapify" },
-      { label: "Geoapify Engine" },
+      { label: "Maps", href: "/dashboard/map/geoapify" },
+      { label: "Open Street Map" },
     ];
   }
 

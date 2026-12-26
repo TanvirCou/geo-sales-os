@@ -6,11 +6,15 @@ import { getDistrictCoordinates } from "@/lib/district-resolver";
 import Link from "next/link";
 import Script from "next/script";
 import { useRouter } from "next/navigation";
+import { createRouteLine, getRouteLines } from "@/lib/route-line";
 import { useToast } from "@/components/ui/Toast";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import AddBusinessFromMapModal, { MapPointPreset } from "./AddBusinessFromMapModal";
 import RestoreBusinessFromMapModal from "./RestoreBusinessFromMapModal";
 import BusinessMapFilters, { MapFiltersState, UnifiedMapPoint } from "./BusinessMapFilters";
+import { PhoneLink } from "@/components/ui/PhoneLink";
+import { leftView, useLiveRoute } from "@/lib/use-live-route";
+import { RouteCard } from "./RouteCard";
 
 declare global {
   interface Window {
@@ -31,6 +35,23 @@ interface GeoapifyMapProps {
 
 export { type UnifiedMapPoint } from "./BusinessMapFilters";
 
+/** Moves the map just enough to show a popup that opened partly outside it (common on phones). */
+function panToFitPopup(map: any, popup: any) {
+  const margin = 12;
+  const view = map.getContainer().getBoundingClientRect();
+  const box = popup.getElement().getBoundingClientRect();
+
+  // How far the box sticks out; the left and top edges win if it cannot fit entirely
+  const overflow = (start: number, end: number, viewStart: number, viewEnd: number) => {
+    if (start < viewStart + margin) return start - (viewStart + margin);
+    if (end > viewEnd - margin) return Math.min(end - (viewEnd - margin), start - (viewStart + margin));
+    return 0;
+  };
+  const x = overflow(box.left, box.right, view.left, view.right);
+  const y = overflow(box.top, box.bottom, view.top, view.bottom);
+  if (x !== 0 || y !== 0) map.panBy([x, y], { duration: 300 });
+}
+
 export default function GeoapifyMapClient({
   initialBusinesses,
   initialProspects,
@@ -47,6 +68,7 @@ export default function GeoapifyMapClient({
   const clientMarkersRef = useRef<any[]>([]);
   const prospectMarkersRef = useRef<any[]>([]);
   const locationMarkerRef = useRef<any>(null);
+  const removeRouteLineRef = useRef<(() => void) | null>(null);
   const activePopupRef = useRef<any>(null);
   const popupsMapRef = useRef<Map<string, { popup: any; point: UnifiedMapPoint }>>(new Map());
   const isInitializingRef = useRef(false);
@@ -62,7 +84,6 @@ export default function GeoapifyMapClient({
 
   const [mapLoaded, setMapLoaded] = useState(false);
   const [selectedPoint, setSelectedPoint] = useState<UnifiedMapPoint | null>(null);
-  const [routeInfo, setRouteInfo] = useState<{ distanceKm: number; durationMin: number } | null>(null);
   const [isRouting, setIsRouting] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
@@ -183,8 +204,9 @@ export default function GeoapifyMapClient({
     unlocated: unlocatedClientsCount,
     green: greenCount,
     yellow: yellowCount,
+    gray: grayCount,
     red: redCount,
-  }), [displayedPoints.length, unlocatedClientsCount, greenCount, yellowCount, redCount]);
+  }), [displayedPoints.length, unlocatedClientsCount, greenCount, yellowCount, grayCount, redCount]);
 
   // Helper: place the blue pulsing dot on a map instance with single-popup enforcement
   const placePulsingDot = useCallback((map: any, lat: number, lng: number) => {
@@ -303,6 +325,16 @@ export default function GeoapifyMapClient({
 
   // Fly to user's current location, place pulsing blue dot, and scan 3km around
   // Fly to user's real location and scan 3km around (Scan Nearby Area)
+  // While a route is being followed, this button only brings the map back to the user
+  const handleMyLocation = () => {
+    const map = mapInstanceRef.current;
+    if (map && locationMarkerRef.current && (trip?.status === "live" || trip?.status === "rerouting")) {
+      map.easeTo({ center: locationMarkerRef.current.getLngLat() });
+      return;
+    }
+    handleLocateMe();
+  };
+
   const handleLocateMe = () => {
     if (!mapInstanceRef.current || !window.maplibregl) return;
     const map = mapInstanceRef.current;
@@ -325,7 +357,7 @@ export default function GeoapifyMapClient({
       area: "ALL",
       orderColor: "ALL",
     });
-    setRouteInfo(null);
+    handleClearRoute();
 
     // If userLocation is already cached, immediately fly there and scan
     if (userLocation) {
@@ -444,6 +476,7 @@ export default function GeoapifyMapClient({
         style: styleConfig,
         center: [centerLng, centerLat],
         zoom: 14,
+        attributionControl: false, // the credit the map licence requires is written below the map
       });
 
       map.addControl(new window.maplibregl.NavigationControl(), "top-right");
@@ -521,6 +554,7 @@ export default function GeoapifyMapClient({
 
   useEffect(() => {
     return () => {
+      removeRouteLineRef.current?.();
       if (mapInstanceRef.current) {
         try {
           mapInstanceRef.current.remove();
@@ -630,8 +664,52 @@ export default function GeoapifyMapClient({
     };
   }, [isFullscreen]);
 
+  // Draws the route above the pins and keeps it in place while the map moves
+  const showRouteLine = (
+    map: any,
+    lines: [number, number][][],
+    start: [number, number],
+    end: [number, number]
+  ) => {
+    removeRouteLineRef.current?.();
+    const { svg, draw } = createRouteLine(lines, start, end);
+    const redraw = () => draw((point) => map.project(point));
+    const container: HTMLElement = map.getCanvasContainer();
+    container.style.isolation = "isolate"; // keeps the line below popups, which sit outside this container
+    container.appendChild(svg);
+    map.on("move", redraw);
+    map.on("resize", redraw);
+    redraw();
+    removeRouteLineRef.current = () => {
+      map.off("move", redraw);
+      map.off("resize", redraw);
+      svg.remove();
+      removeRouteLineRef.current = null;
+    };
+  };
+
+  const { trip, start: startTrip, stop: stopTrip } = useLiveRoute({
+    onMove: (lat, lng) => {
+      const map = mapInstanceRef.current;
+      if (!map) return;
+      const marker = locationMarkerRef.current;
+      if (!marker) {
+        placePulsingDot(map, lat, lng);
+      } else {
+        const before = map.project(marker.getLngLat());
+        const { clientWidth: width, clientHeight: height } = map.getContainer();
+        marker.setLngLat([lng, lat]);
+        if (leftView(before, map.project([lng, lat]), { width, height })) map.panTo([lng, lat]);
+      }
+      setUserLocation({ lat, lng });
+    },
+    draw: (lines, start, end) => {
+      if (mapInstanceRef.current) showRouteLine(mapInstanceRef.current, lines, start, end);
+    },
+  });
+
   // Helper to execute Geoapify route calculation
-  const executeGeoapifyRoute = async (startLat: number, startLng: number, pt: UnifiedMapPoint) => {
+  const executeGeoapifyRoute = async (startLat: number, startLng: number, pt: UnifiedMapPoint, follow = true) => {
     const map = mapInstanceRef.current;
     if (!map) return;
 
@@ -650,38 +728,27 @@ export default function GeoapifyMapClient({
       });
 
       if (res.success && res.geojson) {
-        setRouteInfo({
-          distanceKm: res.distanceKm || 0,
-          durationMin: res.durationMin || 0,
-        });
-
-        if (map.getSource("route")) {
-          map.getSource("route").setData(res.geojson);
-        } else {
-          map.addSource("route", { type: "geojson", data: res.geojson });
-          map.addLayer({
-            id: "route",
-            type: "line",
-            source: "route",
-            layout: { "line-join": "round", "line-cap": "round" },
-            paint: { "line-color": "#2563eb", "line-width": 5, "line-opacity": 0.9 },
-          });
-        }
+        const lines = getRouteLines(res.geojson);
+        showRouteLine(map, lines, [startLng, startLat], [destLng, destLat]);
+        startTrip(
+          { name: pt.name, lat: destLat, lng: destLng },
+          {
+            lines,
+            meters: res.geojson.properties?.distance || 0,
+            seconds: res.geojson.properties?.time || 0,
+          },
+          follow
+        );
 
         const bounds = new window.maplibregl.LngLatBounds();
-        const coords = res.geojson.geometry?.coordinates;
-        if (coords) {
-          if (res.geojson.geometry.type === "MultiLineString") {
-            coords.forEach((line: any[]) => {
-              line.forEach((p: [number, number]) => bounds.extend(p));
-            });
-          } else if (res.geojson.geometry.type === "LineString") {
-            coords.forEach((p: [number, number]) => bounds.extend(p));
-          }
-        }
+        lines.forEach((line) => line.forEach((p) => bounds.extend(p)));
         bounds.extend([startLng, startLat]);
         bounds.extend([destLng, destLat]);
-        map.fitBounds(bounds, { padding: 60, maxZoom: 16 });
+        map.fitBounds(bounds, {
+          // Extra room at the bottom keeps the route clear of the Distance & Time card
+          padding: { top: 60, right: 60, left: 60, bottom: 220 },
+          maxZoom: 16,
+        });
       } else {
         alert(res.error || "Could not calculate road route from Geoapify.");
       }
@@ -723,23 +790,18 @@ export default function GeoapifyMapClient({
           const center = mapInstanceRef.current?.getCenter();
           const fallbackLat = center ? (typeof center.lat === "function" ? center.lat() : center.lat) : 23.7405;
           const fallbackLng = center ? (typeof center.lng === "function" ? center.lng() : center.lng) : 90.3846;
-          executeGeoapifyRoute(fallbackLat, fallbackLng, pt);
+          executeGeoapifyRoute(fallbackLat, fallbackLng, pt, false);
         },
         { enableHighAccuracy: true, timeout: 6000 }
       );
     } else {
-      executeGeoapifyRoute(23.7405, 90.3846, pt);
+      executeGeoapifyRoute(23.7405, 90.3846, pt, false);
     }
   };
 
   const handleClearRoute = () => {
-    setRouteInfo(null);
-    if (mapInstanceRef.current && mapInstanceRef.current.getSource("route")) {
-      mapInstanceRef.current.getSource("route").setData({
-        type: "FeatureCollection",
-        features: [],
-      });
-    }
+    stopTrip();
+    removeRouteLineRef.current?.();
   };
 
   const handleConfirmRestore = () => {
@@ -1002,7 +1064,7 @@ export default function GeoapifyMapClient({
       routeBtn.type = "button";
       routeBtn.style.cssText =
         "width: 100%; padding: 8px 12px; background: #2563eb; color: #ffffff; border: none; border-radius: 9px; font-size: 12px; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; box-shadow: 0 2px 6px rgba(37, 99, 235, 0.35); transition: background 0.15s ease; margin-top: 4px;";
-      routeBtn.innerHTML = `<span>🚗</span><span>Route ETA from My Location</span>`;
+      routeBtn.innerHTML = `<span>🚗</span><span>Show Route from My Location</span>`;
       routeBtn.onmouseenter = () => {
         routeBtn.style.background = "#1d4ed8";
       };
@@ -1050,6 +1112,7 @@ export default function GeoapifyMapClient({
 
         // 4. Open this popup at the marker's coordinates
         popup.setLngLat([pt.longitude, pt.latitude]).addTo(map);
+        panToFitPopup(map, popup);
         activePopupRef.current = popup;
         currentOpenPointIdRef.current = pt.id;
         setSelectedPoint(pt);
@@ -1246,9 +1309,10 @@ export default function GeoapifyMapClient({
       {/* Map + Sidebar Layout */}
       <div className="grid grid-cols-1 lg:grid-cols-[1fr_360px] gap-4 min-h-130">
         {/* Map Canvas */}
+        <div className="flex flex-col gap-1.5 min-w-0">
         <div
           ref={mapCanvasRef}
-          className={`relative rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-lg min-h-110 sm:min-h-135 ${
+          className={`relative flex-1 rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-lg min-h-[max(27.5rem,70svh)] sm:min-h-135 ${
             isFullscreen
               ? "map-canvas-fullscreen"
               : ""
@@ -1257,12 +1321,12 @@ export default function GeoapifyMapClient({
           <div
             ref={mapContainerRef}
             className={`w-full bg-slate-100 dark:bg-slate-900 ${
-              isFullscreen ? "h-screen min-h-screen" : "h-full min-h-110 sm:min-h-135"
+              isFullscreen ? "h-screen min-h-screen" : "h-full min-h-[max(27.5rem,70svh)] sm:min-h-135"
             }`}
           />
 
           {/* Floating Action Button: Scan Nearby Area */}
-          <div className="absolute top-4 left-4 z-20 flex flex-col gap-2">
+          <div className="absolute top-4 left-4 z-20">
             <button
               onClick={handleLocateMe}
               disabled={isScanning || isLocating}
@@ -1283,34 +1347,11 @@ export default function GeoapifyMapClient({
                 </>
               )}
             </button>
-
-            {/* Quick Legend floating card */}
-            <div className="px-3 py-2 rounded-xl bg-white/90 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 backdrop-blur-md shadow-md flex items-center gap-2.5 text-[11px] font-semibold">
-              <span className="flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400">
-                <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block shadow-[0_0_6px_rgba(16,185,129,0.8)]" />
-                Clients ({greenCount})
-              </span>
-              <span className="text-slate-300 dark:text-slate-700">|</span>
-              <span className="flex items-center gap-1.5 text-yellow-700 dark:text-yellow-400">
-                <span className="w-2.5 h-2.5 rounded-full bg-yellow-400 inline-block shadow-[0_0_6px_rgba(250,204,21,0.9)]" />
-                Pending ({yellowCount})
-              </span>
-              <span className="text-slate-300 dark:text-slate-700">|</span>
-              <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-400">
-                <span className="w-2.5 h-2.5 rounded-full bg-slate-500 inline-block shadow-[0_0_6px_rgba(100,116,139,0.8)]" />
-                Archived ({grayCount})
-              </span>
-              <span className="text-slate-300 dark:text-slate-700">|</span>
-              <span className="flex items-center gap-1.5 text-rose-700 dark:text-rose-400">
-                <span className="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block shadow-[0_0_6px_rgba(239,68,68,0.8)]" />
-                Leads ({redCount})
-              </span>
-            </div>
           </div>
 
           {/* My Location Button — bottom-right */}
           <button
-            onClick={handleLocateMe}
+            onClick={handleMyLocation}
             disabled={isLocating}
             className="absolute bottom-4 right-4 z-20 w-11 h-11 rounded-xl bg-white/95 dark:bg-slate-900/95 hover:bg-white dark:hover:bg-slate-900 border border-slate-200 dark:border-slate-700/80 text-slate-800 dark:text-slate-100 shadow-xl backdrop-blur-md transition-all flex items-center justify-center cursor-pointer active:scale-95 disabled:opacity-50"
             title="আমার বর্তমান অবস্থান দেখাও (My Current Location)"
@@ -1376,29 +1417,14 @@ export default function GeoapifyMapClient({
           )}
 
           {/* Floating Route Information Card */}
-          {routeInfo && (
-            <div className="absolute bottom-18 left-4 right-16 sm:right-auto z-20 p-4 rounded-xl bg-slate-900/95 backdrop-blur-md border border-blue-500/40 shadow-2xl sm:max-w-xs space-y-2 text-white">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-blue-400">🚗 Field Route &amp; ETA</span>
-                <button
-                  onClick={handleClearRoute}
-                  className="text-slate-400 hover:text-slate-200 text-xs p-1"
-                >
-                  ✕
-                </button>
-              </div>
-              <div>
-                <span className="text-2xl font-black text-slate-100 font-mono">
-                  {routeInfo.distanceKm} km
-                </span>{" "}
-                <span className="text-xs text-slate-400 font-medium">
-                  (~{routeInfo.durationMin} mins)
-                </span>
-              </div>
-              <p className="text-[11px] text-slate-400">
-                {userLocation ? "📍 আপনার অবস্থান" : "Central Hub (Dhaka)"} → {selectedPoint?.name}
-              </p>
-            </div>
+          {trip && (
+            <RouteCard
+              trip={trip}
+              from={trip.status === "fixed" && !userLocation ? "Central Hub (Dhaka)" : "📍 আপনার অবস্থান"}
+              onClose={handleClearRoute}
+              // On small full screens the business card takes the bottom, so this one goes up
+              className={isFullscreen && selectedPoint ? "top-28 lg:top-auto lg:bottom-4" : "bottom-4"}
+            />
           )}
           {/* Floating Business Card in Fullscreen Mode */}
           {isFullscreen && selectedPoint && (
@@ -1493,6 +1519,21 @@ export default function GeoapifyMapClient({
             </div>
           )}
         </div>
+        <p className="px-1 text-[11px] text-right text-slate-500 dark:text-slate-400">
+          <a href="https://www.geoapify.com/" target="_blank" rel="noopener noreferrer" className="hover:underline">
+            Powered by Geoapify
+          </a>{" "}
+          | ©{" "}
+          <a href="https://openmaptiles.org/" target="_blank" rel="noopener noreferrer" className="hover:underline">
+            OpenMapTiles
+          </a>{" "}
+          ©{" "}
+          <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" className="hover:underline">
+            OpenStreetMap
+          </a>{" "}
+          contributors
+        </p>
+        </div>
 
         {/* Sidebar: Selected Pin Details & Prospect Conversion */}
         <div className={`flex flex-col gap-4 ${isFullscreen ? "hidden" : ""}` }>
@@ -1561,7 +1602,7 @@ export default function GeoapifyMapClient({
                   {selectedPoint.phoneRaw && (
                     <div>
                       <span className="text-slate-500 dark:text-slate-400">Phone:</span>{" "}
-                      <span className="font-mono font-semibold">{selectedPoint.phoneRaw}</span>
+                      <span className="font-mono font-semibold"><PhoneLink phone={selectedPoint.phoneRaw} /></span>
                     </div>
                   )}
                 </div>

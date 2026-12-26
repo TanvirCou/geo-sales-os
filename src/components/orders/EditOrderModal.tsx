@@ -327,10 +327,10 @@ export default function EditOrderModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-sm animate-fade-in overflow-y-auto">
-      <div className="relative w-full max-w-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl overflow-hidden my-6">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
+      <div className="relative w-full max-w-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-full">
         {/* Header */}
-        <div className="px-6 py-4.5 border-b border-slate-100 dark:border-slate-800/80 bg-slate-50/80 dark:bg-slate-800/40 flex items-center justify-between">
+        <div className="px-6 py-4.5 border-b border-slate-100 dark:border-slate-800/80 bg-slate-50/80 dark:bg-slate-800/40 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-2xl bg-blue-600/10 dark:bg-blue-500/20 text-blue-600 dark:text-blue-400 flex items-center justify-center">
               <FileEdit className="w-5 h-5" />
@@ -378,13 +378,13 @@ export default function EditOrderModal({
 
         {/* Error Banner */}
         {formError && (
-          <div className="mx-6 mt-4 p-3 rounded-xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 text-rose-700 dark:text-rose-400 text-xs flex items-center gap-2">
+          <div className="mx-6 mt-4 shrink-0 p-3 rounded-xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 text-rose-700 dark:text-rose-400 text-xs flex items-center gap-2">
             <AlertTriangle className="w-4 h-4 shrink-0" />
             <span>{formError}</span>
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-5">
+        <form onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-5 min-h-0 overflow-y-auto overscroll-contain">
           {/* Prominent Banner for Imported / Total Only (Direct) Orders */}
           {(isImportedOrder || orderMode === "DIRECT") && (
             <div className="p-3.5 sm:p-4 rounded-2xl bg-amber-50/90 dark:bg-amber-950/30 border border-amber-200/90 dark:border-amber-500/30 space-y-2">
@@ -412,7 +412,7 @@ export default function EditOrderModal({
               </div>
 
               <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                📦 <strong>Imported Order (Total Only):</strong> This order was recorded with only a lump-sum total amount (without itemized SKU breakdown). You can adjust the lump-sum total directly below, or switch to the <em>"Itemized Line Items"</em> tab to attach specific catalog products.
+                📦 <strong>Imported Order (Total Only):</strong> This order has only a total amount, with no product list. You can change the total below, or open the <em>"Itemized Line Items"</em> tab to add products.
               </p>
             </div>
           )}
@@ -537,11 +537,11 @@ export default function EditOrderModal({
                       Total Only (Direct)
                     </span>
                     <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
-                      Direct Lump-sum Order Total
+                      Order Total
                     </span>
                   </div>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                    Update order amount directly as a lump-sum without itemized products.
+                    Change the total amount without adding products.
                   </p>
                 </div>
 

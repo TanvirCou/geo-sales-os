@@ -1,12 +1,14 @@
 "use client";
 
 import { useState, useRef, useEffect, useTransition } from "react";
+import { GoogleMapLogo, OpenStreetMapLogo } from "@/components/ui/MapLogos";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/components/ui/Toast";
 import { restoreBusiness } from "@/actions/businesses";
 import RecordOrderModal, { BusinessOption, ProductOption } from "@/components/orders/RecordOrderModal";
-import { MapPin, Building2, Phone, User, Calendar, ExternalLink, Plus, ChevronDown, Map, Navigation, AlertCircle, RotateCcw, Globe, CheckCircle2, Layers } from "lucide-react";
+import { MapPin, Building2, Phone, User, Calendar, ExternalLink, Plus, ChevronDown, AlertCircle, RotateCcw, Globe, CheckCircle2, Layers } from "lucide-react";
+import { PhoneLink } from "@/components/ui/PhoneLink";
 
 interface OrderItemDisplay {
   id: string;
@@ -71,6 +73,9 @@ export default function BusinessDetailClient({
   const router = useRouter();
   const toast = useToast();
   const [isPending, startTransition] = useTransition();
+
+  // Same rule as the map pins: yellow while an order is still pending
+  const hasPendingOrder = business.orders.some((order) => order.status === "PENDING");
 
   const handleRestore = () => {
     startTransition(async () => {
@@ -222,18 +227,15 @@ export default function BusinessDetailClient({
                   <Link
                     href={`/dashboard/map/google?focus=${business.id}`}
                     onClick={() => setIsMapDropdownOpen(false)}
-                    className="flex items-start gap-3 p-2.5 rounded-xl hover:bg-blue-50/80 dark:hover:bg-blue-500/10 transition-colors group"
+                    className="flex items-center gap-3 p-2.5 rounded-xl hover:bg-blue-50/80 dark:hover:bg-blue-500/10 transition-colors group"
                   >
-                    <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0 border border-blue-200/60 dark:border-blue-500/20 group-hover:bg-blue-600 group-hover:text-white transition-colors">
-                      <Map className="w-4 h-4" />
+                    <div className="w-8 h-8 rounded-lg bg-white border border-slate-200 dark:border-slate-700 flex items-center justify-center shrink-0">
+                      <GoogleMapLogo className="w-5 h-5" />
                     </div>
                     <div>
                       <div className="text-sm font-bold text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
-                        Google Maps
+                        Google Map
                       </div>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
-                        View business pin with street routing &amp; directions
-                      </p>
                     </div>
                   </Link>
 
@@ -241,18 +243,15 @@ export default function BusinessDetailClient({
                   <Link
                     href={`/dashboard/map/geoapify?focus=${business.id}`}
                     onClick={() => setIsMapDropdownOpen(false)}
-                    className="flex items-start gap-3 p-2.5 rounded-xl hover:bg-emerald-50/80 dark:hover:bg-emerald-500/10 transition-colors group"
+                    className="flex items-center gap-3 p-2.5 rounded-xl hover:bg-emerald-50/80 dark:hover:bg-emerald-500/10 transition-colors group"
                   >
-                    <div className="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0 border border-emerald-200/60 dark:border-emerald-500/20 group-hover:bg-emerald-600 group-hover:text-white transition-colors">
-                      <Navigation className="w-4 h-4" />
+                    <div className="w-8 h-8 rounded-lg bg-white border border-slate-200 dark:border-slate-700 flex items-center justify-center shrink-0">
+                      <OpenStreetMapLogo className="w-5 h-5" />
                     </div>
                     <div>
                       <div className="text-sm font-bold text-slate-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
-                        MapLibre (Geoapify)
+                        Open Street Map
                       </div>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
-                        Vector OSM bright map with fast route calculation
-                      </p>
                     </div>
                   </Link>
 
@@ -284,7 +283,7 @@ export default function BusinessDetailClient({
               Phone (Raw)
             </span>
             <p className="font-semibold text-slate-800 dark:text-slate-200 mt-1 text-sm font-mono">
-              {business.phoneRaw || "—"}
+              {business.phoneRaw ? <PhoneLink phone={business.phoneRaw} /> : "—"}
             </p>
           </div>
 
@@ -305,11 +304,18 @@ export default function BusinessDetailClient({
             <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider block">
               Marker Status
             </span>
-            {business.isActive ? (
+            {business.isActive && hasPendingOrder ? (
+              <div className="flex items-center gap-2 mt-1">
+                <span className="w-3 h-3 rounded-full bg-yellow-400 shadow-[0_0_8px_rgba(250,204,21,0.7)] shrink-0" />
+                <span className="font-bold text-sm text-yellow-700 dark:text-yellow-400">
+                  YELLOW (Pending Order)
+                </span>
+              </div>
+            ) : business.isActive ? (
               <div className="flex items-center gap-2 mt-1">
                 <span className="w-3 h-3 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(34,197,94,0.6)] shrink-0" />
                 <span className="font-bold text-sm text-emerald-600 dark:text-emerald-400">
-                  GREEN (Active Client in Database)
+                  GREEN (Active Client)
                 </span>
               </div>
             ) : (
@@ -329,7 +335,7 @@ export default function BusinessDetailClient({
           <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/60 space-y-1.5">
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
               <Building2 className="w-3.5 h-3.5 text-blue-500" />
-              <span>Physical / Delivery Address (আসল ঠিকানা)</span>
+              <span>Physical / Delivery Address</span>
             </span>
             <p className="text-slate-900 dark:text-slate-100 font-semibold leading-relaxed">
               {physicalAddressText}
@@ -342,8 +348,8 @@ export default function BusinessDetailClient({
             <div className="p-4 rounded-xl bg-blue-50/40 dark:bg-blue-950/20 border border-blue-200/60 dark:border-blue-900/40 space-y-2.5">
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-blue-700 dark:text-blue-300 flex items-center gap-1.5">
-                  <Map className="w-3.5 h-3.5 text-blue-600" />
-                  <span>Google Maps Official Pin</span>
+                  <GoogleMapLogo className="w-4 h-4" />
+                  <span>Google Map</span>
                 </span>
                 {business.googleLatitude != null ? (
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-100 text-blue-700 dark:bg-blue-500/20 dark:text-blue-300">
@@ -379,7 +385,7 @@ export default function BusinessDetailClient({
                   href={`/dashboard/map/google?focus=${business.id}`}
                   className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 transition-colors"
                 >
-                  <span>Open in Google Map</span>
+                  <span>View on Google Map</span>
                   <ExternalLink className="w-3 h-3" />
                 </Link>
               </div>
@@ -389,8 +395,8 @@ export default function BusinessDetailClient({
             <div className="p-4 rounded-xl bg-emerald-50/40 dark:bg-emerald-950/20 border border-emerald-200/60 dark:border-emerald-900/40 space-y-2.5">
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5">
-                  <Navigation className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>OpenStreetMap (MapLibre) Pin</span>
+                  <OpenStreetMapLogo className="w-4 h-4" />
+                  <span>Open Street Map</span>
                 </span>
                 {business.osmLatitude != null ? (
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">
@@ -414,7 +420,7 @@ export default function BusinessDetailClient({
                     ? `[${business.osmLatitude.toFixed(6)}, ${business.osmLongitude.toFixed(6)}]`
                     : business.latitude != null
                     ? `[${business.latitude.toFixed(6)}, ${business.longitude?.toFixed(6)}]`
-                    : "No OSM coordinates"}
+                    : "No Open Street Map coordinates"}
                 </div>
                 {business.osmPlaceId && (
                   <div className="text-[11px] text-slate-400 font-mono truncate mt-0.5" title={business.osmPlaceId}>
@@ -428,7 +434,7 @@ export default function BusinessDetailClient({
                   href={`/dashboard/map/geoapify?focus=${business.id}`}
                   className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300 transition-colors"
                 >
-                  <span>Open in MapLibre OSM</span>
+                  <span>View on Open Street Map</span>
                   <ExternalLink className="w-3 h-3" />
                 </Link>
               </div>

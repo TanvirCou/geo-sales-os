@@ -42,6 +42,7 @@ interface FilterProps {
     unlocated: number;
     green: number;
     yellow: number;
+    gray: number;
     red: number;
   };
   candidateBusinesses?: UnifiedMapPoint[];
@@ -422,6 +423,13 @@ function BusinessMapFilters({
           <span className="w-2 h-2 rounded-full bg-yellow-400 inline-block" />
           {stats.yellow} Pending
         </span>
+
+        {stats.gray > 0 && (
+          <span className="text-slate-600 dark:text-slate-400 font-medium flex items-center gap-1">
+            <span className="w-2 h-2 rounded-full bg-slate-500 inline-block" />
+            {stats.gray} Archived
+          </span>
+        )}
 
         <span className="text-rose-700 dark:text-rose-400 font-medium flex items-center gap-1">
           <span className="w-2 h-2 rounded-full bg-rose-500 inline-block" />

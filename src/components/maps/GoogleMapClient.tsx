@@ -6,11 +6,15 @@ import { getDistrictCoordinates } from "@/lib/district-resolver";
 import Link from "next/link";
 import Script from "next/script";
 import { useRouter } from "next/navigation";
+import { createRouteLine, getRouteLines } from "@/lib/route-line";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useToast } from "@/components/ui/Toast";
 import AddBusinessFromMapModal, { MapPointPreset } from "./AddBusinessFromMapModal";
 import RestoreBusinessFromMapModal from "./RestoreBusinessFromMapModal";
 import BusinessMapFilters, { MapFiltersState, UnifiedMapPoint } from "./BusinessMapFilters";
+import { PhoneLink } from "@/components/ui/PhoneLink";
+import { leftView, useLiveRoute } from "@/lib/use-live-route";
+import { RouteCard } from "./RouteCard";
 
 declare global {
   interface Window {
@@ -102,7 +106,7 @@ function buildGoogleInfoWindowHtml(
         onmouseenter="this.style.background='#1d4ed8';"
         onmouseleave="this.style.background='#2563eb';"
       >
-        <span>🚗</span><span>Route ETA from My Location</span>
+        <span>🚗</span><span>Show Route from My Location</span>
       </button>
     </div>
   `;
@@ -130,7 +134,7 @@ export default function GoogleMapClient({
   const markersMapRef = useRef<Map<string, { marker: any; point: UnifiedMapPoint }>>(new Map());
   const userMarkerRef = useRef<any>(null);
   const userCircleRef = useRef<any>(null);
-  const routePolylineRef = useRef<any>(null);
+  const routeOverlayRef = useRef<any>(null);
   const directionsRendererRef = useRef<any>(null);
   const pendingSelectedPointIdRef = useRef<string | null>(null);
   const handledFocusIdRef = useRef<string | null>(null);
@@ -145,7 +149,6 @@ export default function GoogleMapClient({
 
   const [mapLoaded, setMapLoaded] = useState(false);
   const [selectedPoint, setSelectedPoint] = useState<UnifiedMapPoint | null>(null);
-  const [routeInfo, setRouteInfo] = useState<{ distanceKm: number; durationMin: number } | null>(null);
   const [isRouting, setIsRouting] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
@@ -554,6 +557,16 @@ export default function GoogleMapClient({
   );
 
   // Fly/pan to user's real location, reset filters, and scan 3km around (Scan Nearby Area)
+  // While a route is being followed, this button only brings the map back to the user
+  const handleMyLocation = () => {
+    const map = mapInstanceRef.current;
+    if (map && userMarkerRef.current && (trip?.status === "live" || trip?.status === "rerouting")) {
+      map.panTo(userMarkerRef.current.getPosition());
+      return;
+    }
+    handleLocateMe();
+  };
+
   const handleLocateMe = () => {
     if (!mapInstanceRef.current || !window.google) return;
     const map = mapInstanceRef.current;
@@ -575,7 +588,7 @@ export default function GoogleMapClient({
       area: "ALL",
       orderColor: "ALL",
     });
-    setRouteInfo(null);
+    handleClearRoute();
 
     const executeLocateAndScan = (lat: number, lng: number) => {
       setUserLocation({ lat, lng });
@@ -626,9 +639,53 @@ export default function GoogleMapClient({
     }
   };
 
+  // Draws the route above the pins; Google's own Polyline always sits below them
+  const showRouteLine = useCallback(
+    (map: any, lines: [number, number][][], start: [number, number], end: [number, number]) => {
+      routeOverlayRef.current?.setMap(null);
+      const { svg, draw } = createRouteLine(lines, start, end);
+      const overlay = new window.google.maps.OverlayView();
+      // This pane is above the pins and below the info windows
+      overlay.onAdd = () => overlay.getPanes().overlayMouseTarget.appendChild(svg);
+      overlay.draw = () => {
+        const projection = overlay.getProjection();
+        draw(([lng, lat]) => projection.fromLatLngToDivPixel(new window.google.maps.LatLng(lat, lng)));
+      };
+      overlay.onRemove = () => svg.remove();
+      overlay.setMap(map);
+      routeOverlayRef.current = overlay;
+    },
+    []
+  );
+
+  const { trip, start: startTrip, stop: stopTrip } = useLiveRoute({
+    onMove: (lat, lng) => {
+      const map = mapInstanceRef.current;
+      if (!map || !window.google) return;
+      const marker = userMarkerRef.current;
+      if (!marker) {
+        placePulsingDot(map, lat, lng);
+      } else {
+        const projection = routeOverlayRef.current?.getProjection();
+        const pixel = (position: any) => projection.fromLatLngToContainerPixel(position);
+        const next = new window.google.maps.LatLng(lat, lng);
+        const previous = marker.getPosition();
+        marker.setPosition(next);
+        if (projection) {
+          const { clientWidth: width, clientHeight: height } = map.getDiv();
+          if (leftView(pixel(previous), pixel(next), { width, height })) map.panTo(next);
+        }
+      }
+      setUserLocation({ lat, lng });
+    },
+    draw: (lines, start, end) => {
+      if (mapInstanceRef.current) showRouteLine(mapInstanceRef.current, lines, start, end);
+    },
+  });
+
   // Helper to execute Google / Geoapify road route calculation
   const executeGoogleRoute = useCallback(
-    async (startLat: number, startLng: number, pt: UnifiedMapPoint) => {
+    async (startLat: number, startLng: number, pt: UnifiedMapPoint, follow = true) => {
       const map = mapInstanceRef.current;
       if (!map || !window.google) return;
 
@@ -636,10 +693,10 @@ export default function GoogleMapClient({
       const destLat = pt.latitude;
       const destLng = pt.longitude;
 
-      // Clear previous polyline and renderer
-      if (routePolylineRef.current) {
-        routePolylineRef.current.setMap(null);
-        routePolylineRef.current = null;
+      // Clear previous route line and renderer
+      if (routeOverlayRef.current) {
+        routeOverlayRef.current.setMap(null);
+        routeOverlayRef.current = null;
       }
       if (directionsRendererRef.current) {
         directionsRendererRef.current.setMap(null);
@@ -655,38 +712,24 @@ export default function GoogleMapClient({
         });
 
         if (res.success && res.geojson) {
-          setRouteInfo({
-            distanceKm: res.distanceKm || 0,
-            durationMin: res.durationMin || 0,
-          });
-
-          const coords: { lat: number; lng: number }[] = [];
-          const geom = res.geojson.geometry;
-          if (geom.type === "LineString") {
-            geom.coordinates.forEach((p: [number, number]) => {
-              coords.push({ lat: p[1], lng: p[0] });
-            });
-          } else if (geom.type === "MultiLineString") {
-            geom.coordinates.forEach((line: [number, number][]) => {
-              line.forEach((p) => coords.push({ lat: p[1], lng: p[0] }));
-            });
-          }
-
-          const polyline = new window.google.maps.Polyline({
-            path: coords,
-            geodesic: true,
-            strokeColor: "#2563eb",
-            strokeOpacity: 0.9,
-            strokeWeight: 5,
-            map,
-          });
-          routePolylineRef.current = polyline;
+          const lines = getRouteLines(res.geojson);
+          showRouteLine(map, lines, [startLng, startLat], [destLng, destLat]);
+          startTrip(
+            { name: pt.name, lat: destLat, lng: destLng },
+            {
+              lines,
+              meters: res.geojson.properties?.distance || 0,
+              seconds: res.geojson.properties?.time || 0,
+            },
+            follow
+          );
 
           const bounds = new window.google.maps.LatLngBounds();
-          coords.forEach((c) => bounds.extend(c));
+          lines.forEach((line) => line.forEach(([lng, lat]) => bounds.extend({ lat, lng })));
           bounds.extend({ lat: startLat, lng: startLng });
           bounds.extend({ lat: destLat, lng: destLng });
-          map.fitBounds(bounds, { top: 60, bottom: 60, left: 60, right: 60 });
+          // Extra room at the bottom keeps the route clear of the Distance & Time card
+          map.fitBounds(bounds, { top: 60, bottom: 220, left: 60, right: 60 });
           return;
         }
       } catch (err: any) {
@@ -700,6 +743,7 @@ export default function GoogleMapClient({
             directionsRendererRef.current = new window.google.maps.DirectionsRenderer({
               map,
               suppressMarkers: false,
+              suppressPolylines: true, // drawn above the pins by showRouteLine instead
             });
           } else {
             directionsRendererRef.current.setMap(map);
@@ -714,11 +758,14 @@ export default function GoogleMapClient({
             (result: any, status: any) => {
               if (status === window.google.maps.DirectionsStatus.OK) {
                 directionsRendererRef.current.setDirections(result);
+                const path: [number, number][] = result.routes[0].overview_path.map((p: any) => [p.lng(), p.lat()]);
+                showRouteLine(map, [path], [startLng, startLat], [destLng, destLat]);
                 const leg = result.routes[0].legs[0];
-                setRouteInfo({
-                  distanceKm: Math.round((leg.distance.value / 1000) * 10) / 10,
-                  durationMin: Math.round(leg.duration.value / 60),
-                });
+                startTrip(
+                  { name: pt.name, lat: destLat, lng: destLng },
+                  { lines: [path], meters: leg.distance.value, seconds: leg.duration.value },
+                  follow
+                );
               }
             }
           );
@@ -729,7 +776,7 @@ export default function GoogleMapClient({
         setIsRouting(false);
       }
     },
-    []
+    [showRouteLine, startTrip]
   );
 
   // Road Route calculation starting from current user location
@@ -764,22 +811,22 @@ export default function GoogleMapClient({
             const center = mapInstanceRef.current?.getCenter();
             const fallbackLat = center ? (typeof center.lat === "function" ? center.lat() : center.lat) : 23.7405;
             const fallbackLng = center ? (typeof center.lng === "function" ? center.lng() : center.lng) : 90.3846;
-            executeGoogleRoute(fallbackLat, fallbackLng, pt);
+            executeGoogleRoute(fallbackLat, fallbackLng, pt, false);
           },
           { enableHighAccuracy: true, timeout: 6000 }
         );
       } else {
-        executeGoogleRoute(23.7405, 90.3846, pt);
+        executeGoogleRoute(23.7405, 90.3846, pt, false);
       }
     },
     [executeGoogleRoute, placePulsingDot]
   );
 
   const handleClearRoute = () => {
-    setRouteInfo(null);
-    if (routePolylineRef.current) {
-      routePolylineRef.current.setMap(null);
-      routePolylineRef.current = null;
+    stopTrip();
+    if (routeOverlayRef.current) {
+      routeOverlayRef.current.setMap(null);
+      routeOverlayRef.current = null;
     }
     if (directionsRendererRef.current) {
       directionsRendererRef.current.setMap(null);
@@ -1402,6 +1449,7 @@ export default function GoogleMapClient({
           unlocated: unlocatedClients.length,
           green: greenCount,
           yellow: yellowCount,
+          gray: grayCount,
           red: redCount,
         }}
       />
@@ -1429,7 +1477,7 @@ export default function GoogleMapClient({
         {/* Map Canvas */}
         <div
           ref={mapCanvasRef}
-          className={`relative rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-lg min-h-110 sm:min-h-135 ${
+          className={`relative rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-lg min-h-[max(27.5rem,70svh)] sm:min-h-135 ${
             isFullscreen
               ? "map-canvas-fullscreen"
               : ""
@@ -1438,7 +1486,7 @@ export default function GoogleMapClient({
           <div
             ref={mapContainerRef}
             className={`w-full bg-slate-100 dark:bg-slate-900 ${
-              isFullscreen ? "h-screen min-h-screen" : "h-full min-h-110 sm:min-h-135"
+              isFullscreen ? "h-screen min-h-screen" : "h-full min-h-[max(27.5rem,70svh)] sm:min-h-135"
             }`}
           />
 
@@ -1456,13 +1504,13 @@ export default function GoogleMapClient({
                 href="/dashboard/map/geoapify"
                 className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-sm font-semibold shadow-sm transition-all"
               >
-                Switch to Working Geoapify / MapLibre Map →
+                Switch to Open Street Map →
               </Link>
             </div>
           )}
 
           {/* Floating Action Button: Scan Nearby Area */}
-          <div className="absolute top-4 left-4 z-20 flex flex-col gap-2">
+          <div className="absolute top-4 left-4 z-20">
             <button
               onClick={handleLocateMe}
               disabled={isScanning || isLocating}
@@ -1483,34 +1531,11 @@ export default function GoogleMapClient({
                 </>
               )}
             </button>
-
-            {/* Quick Legend floating card */}
-            <div className="px-3 py-2 rounded-xl bg-white/90 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 backdrop-blur-md shadow-md flex items-center gap-3 text-[11px] font-semibold">
-              <span className="flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400">
-                <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block shadow-[0_0_6px_rgba(16,185,129,0.8)]" />
-                Clients ({greenCount})
-              </span>
-              <span className="text-slate-300 dark:text-slate-700">|</span>
-              <span className="flex items-center gap-1.5 text-yellow-700 dark:text-yellow-400">
-                <span className="w-2.5 h-2.5 rounded-full bg-yellow-400 inline-block shadow-[0_0_6px_rgba(250,204,21,0.9)]" />
-                Pending ({yellowCount})
-              </span>
-              <span className="text-slate-300 dark:text-slate-700">|</span>
-              <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-400">
-                <span className="w-2.5 h-2.5 rounded-full bg-slate-500 inline-block shadow-[0_0_6px_rgba(100,116,139,0.8)]" />
-                Archived ({grayCount})
-              </span>
-              <span className="text-slate-300 dark:text-slate-700">|</span>
-              <span className="flex items-center gap-1.5 text-rose-700 dark:text-rose-400">
-                <span className="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block shadow-[0_0_6px_rgba(239,68,68,0.8)]" />
-                Leads ({redCount})
-              </span>
-            </div>
           </div>
 
           {/* My Location Button — bottom-right */}
           <button
-            onClick={handleLocateMe}
+            onClick={handleMyLocation}
             disabled={isLocating}
             className="absolute bottom-4 right-4 z-20 w-11 h-11 rounded-xl bg-white/95 dark:bg-slate-900/95 hover:bg-white dark:hover:bg-slate-900 border border-slate-200 dark:border-slate-700/80 text-slate-800 dark:text-slate-100 shadow-xl backdrop-blur-md transition-all flex items-center justify-center cursor-pointer active:scale-95 disabled:opacity-50"
             title="আমার বর্তমান অবস্থান দেখাও (My Current Location)"
@@ -1576,29 +1601,14 @@ export default function GoogleMapClient({
           )}
 
           {/* Floating Route Information Card */}
-          {routeInfo && (
-            <div className="absolute bottom-18 left-4 right-16 sm:right-auto z-20 p-4 rounded-xl bg-slate-900/95 backdrop-blur-md border border-blue-500/40 shadow-2xl sm:max-w-xs space-y-2 text-white">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-blue-400">🚗 Field Route &amp; ETA</span>
-                <button
-                  onClick={handleClearRoute}
-                  className="text-slate-400 hover:text-slate-200 text-xs p-1"
-                >
-                  ✕
-                </button>
-              </div>
-              <div>
-                <span className="text-2xl font-black text-slate-100 font-mono">
-                  {routeInfo.distanceKm} km
-                </span>{" "}
-                <span className="text-xs text-slate-400 font-medium">
-                  (~{routeInfo.durationMin} mins)
-                </span>
-              </div>
-              <p className="text-[11px] text-slate-400">
-                {userLocation ? "📍 আপনার অবস্থান" : "Central Hub (Dhaka)"} → {selectedPoint?.name}
-              </p>
-            </div>
+          {trip && (
+            <RouteCard
+              trip={trip}
+              from={trip.status === "fixed" && !userLocation ? "Central Hub (Dhaka)" : "📍 আপনার অবস্থান"}
+              onClose={handleClearRoute}
+              // On small full screens the business card takes the bottom, so this one goes up
+              className={isFullscreen && selectedPoint ? "top-28 lg:top-auto lg:bottom-4" : "bottom-4"}
+            />
           )}
           {/* Floating Business Card in Fullscreen Mode */}
           {isFullscreen && selectedPoint && (
@@ -1761,7 +1771,7 @@ export default function GoogleMapClient({
                   {selectedPoint.phoneRaw && (
                     <div>
                       <span className="text-slate-500 dark:text-slate-400">Phone:</span>{" "}
-                      <span className="font-mono font-semibold">{selectedPoint.phoneRaw}</span>
+                      <span className="font-mono font-semibold"><PhoneLink phone={selectedPoint.phoneRaw} /></span>
                     </div>
                   )}
                 </div>

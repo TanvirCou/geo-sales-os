@@ -224,13 +224,11 @@ export async function fetchLiveRestaurantProspects(params: {
   const radius = params.radiusMeters || 3500;
 
   try {
-    // Valid Geoapify v2 categories: catering.restaurant, catering.cafe, catering.fast_food, accommodation.hotel, accommodation.guest_house, service.beauty
+    // Hotels and guest houses are left out on purpose: they are not sales leads for this business
     const categories = [
       "catering.restaurant",
       "catering.cafe",
       "catering.fast_food",
-      "accommodation.hotel",
-      "accommodation.guest_house",
       "service.beauty",
     ].join(",");
     const effectiveRadius = params.radiusMeters || 3000;
@@ -260,7 +258,12 @@ export async function fetchLiveRestaurantProspects(params: {
       },
     });
 
-    const prospects: RestaurantProspect[] = data.features.map((f: any) => {
+    // A place can be listed as both a restaurant and accommodation, so drop those too
+    const leads = data.features.filter(
+      (f: any) => !(f.properties.categories || []).some((c: string) => c.startsWith("accommodation"))
+    );
+
+    const prospects: RestaurantProspect[] = leads.map((f: any) => {
       const plat = f.properties.lat;
       const plon = f.properties.lon;
       const address =
@@ -273,16 +276,13 @@ export async function fetchLiveRestaurantProspects(params: {
         cats.find(
           (c) =>
             c.startsWith("catering.") ||
-            c.startsWith("accommodation.") ||
             c.startsWith("service.beauty")
         ) ||
         cats[0] ||
         "catering.restaurant";
 
       const catLabel =
-        catRaw.includes("hotel") || catRaw.includes("accommodation") || catRaw.includes("guest_house")
-          ? "Hotel"
-          : catRaw.includes("beauty") || catRaw.includes("salon")
+        catRaw.includes("beauty") || catRaw.includes("salon")
           ? "Beauty Parlour"
           : catRaw.includes("fast_food")
           ? "Fast Food"
@@ -447,7 +447,7 @@ export async function calculateGeoapifyRoute(params: {
   }
 
   const mode = params.mode || "drive";
-  const url = `https://api.geoapify.com/v1/routing?waypoints=${params.originLat},${params.originLon}|${params.destLat},${params.destLon}&mode=${mode}&apiKey=${apiKey}`;
+  const url = `https://api.geoapify.com/v1/routing?waypoints=${params.originLat},${params.originLon}|${params.destLat},${params.destLon}&mode=${mode}&traffic=approximated&apiKey=${apiKey}`;
 
   try {
     const res = await fetch(url, { cache: "no-store" });

@@ -2,6 +2,7 @@
 
 import { X, RotateCcw, CheckCircle2 } from "lucide-react";
 import { UnifiedMapPoint } from "./BusinessMapFilters";
+import { PhoneLink } from "@/components/ui/PhoneLink";
 
 interface RestoreBusinessFromMapModalProps {
   business: UnifiedMapPoint | null;
@@ -62,7 +63,7 @@ export default function RestoreBusinessFromMapModal({
           </p>
           {business.phoneRaw && (
             <p className="text-slate-500 dark:text-slate-400">
-              Phone: <span className="font-mono font-semibold text-slate-700 dark:text-slate-300">{business.phoneRaw}</span>
+              Phone: <span className="font-mono font-semibold text-slate-700 dark:text-slate-300"><PhoneLink phone={business.phoneRaw} /></span>
             </p>
           )}
         </div>

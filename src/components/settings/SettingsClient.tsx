@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, useRef, useTransition } from "react";
+import { GoogleMapLogo, OpenStreetMapLogo } from "@/components/ui/MapLogos";
+import { MemberLoginDetailsModal, type MemberLoginDetails } from "./MemberLoginDetailsModal";
 import Link from "next/link";
 import { useToast } from "@/components/ui/Toast";
 import {
@@ -74,8 +76,6 @@ import {
   Compass,
   Play,
   Pause,
-  Navigation,
-  Map,
 } from "lucide-react";
 
 interface CurrentUser {
@@ -130,9 +130,9 @@ export default function SettingsClient({
     try {
       const stats = await getGeospatialSyncStats();
       setGeoStats(stats);
-      toast.success("Geospatial statistics updated.");
+      toast.success("Map statistics updated.");
     } catch (err: any) {
-      toast.error("Failed to refresh geospatial statistics.");
+      toast.error("Failed to refresh map statistics.");
     } finally {
       setIsRefreshingGeoStats(false);
     }
@@ -148,7 +148,7 @@ export default function SettingsClient({
     setIsSyncingPins(true);
     setIsSyncPaused(false);
     syncPausedRef.current = false;
-    addSyncLog("Starting Google Maps pin sync runner...", "info");
+    addSyncLog("Starting Google Map pin sync runner...", "info");
 
     let totalDone = 0;
     let totalSuccess = 0;
@@ -181,8 +181,8 @@ export default function SettingsClient({
         );
 
         if (res.completed || res.remainingCount === 0) {
-          addSyncLog("All businesses are now fully synchronized with Google Maps pins!", "success");
-          toast.success("All Google Maps pins synchronized successfully!");
+          addSyncLog("All businesses are now fully synchronized with Google Map pins!", "success");
+          toast.success("All Google Map pins synchronized successfully!");
           break;
         }
 
@@ -191,7 +191,7 @@ export default function SettingsClient({
 
       if (syncPausedRef.current) {
         addSyncLog("Pin sync paused by user.", "warn");
-        toast.info("Google Maps pin sync paused.");
+        toast.info("Google Map pin sync paused.");
       }
     } catch (err: any) {
       addSyncLog(`Sync aborted with exception: ${err.message}`, "error");
@@ -239,6 +239,7 @@ export default function SettingsClient({
   const [editingMember, setEditingMember] = useState<TeamMemberItem | null>(null);
   const [resetPinMember, setResetPinMember] = useState<TeamMemberItem | null>(null);
   const [deletingMember, setDeletingMember] = useState<TeamMemberItem | null>(null);
+  const [memberLoginDetails, setMemberLoginDetails] = useState<MemberLoginDetails | null>(null);
 
   // Form states for Add / Edit Member
   const [formMemberName, setFormMemberName] = useState("");
@@ -682,6 +683,12 @@ export default function SettingsClient({
             },
           ]);
           setIsAddMemberOpen(false);
+          setMemberLoginDetails({
+            title: "Team Member Added",
+            name: res.user.name,
+            phone: res.user.phone,
+            pin: formMemberPin.trim(),
+          });
         }
       });
     } else if (editingMember) {
@@ -751,6 +758,12 @@ export default function SettingsClient({
       if (res.error) {
         setResetPinError(res.error);
       } else if (res.success) {
+        setMemberLoginDetails({
+          title: "PIN Reset",
+          name: resetPinMember.name,
+          phone: resetPinMember.phone,
+          pin: resetPinValue.trim(),
+        });
         setResetPinMember(null);
         setResetPinValue("");
         setResetPinError(null);
@@ -902,10 +915,7 @@ export default function SettingsClient({
                     activeTab === "maps" ? "scale-105 text-blue-600 dark:text-blue-400" : "text-slate-400 dark:text-slate-500"
                   }`}
                 />
-                <span className="truncate">
-                  <span className="sm:hidden">Maps</span>
-                  <span className="hidden sm:inline">Geospatial & Maps</span>
-                </span>
+                <span className="truncate">Maps</span>
                 {geoStats && geoStats.missingGoogleCount > 0 ? (
                   <span className="px-1.5 py-0.2 rounded-full text-[10px] sm:text-xs font-mono font-semibold bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300">
                     {geoStats.missingGoogleCount}
@@ -2026,7 +2036,7 @@ export default function SettingsClient({
                 <div className="space-y-1">
                   <div className="flex items-center gap-2 flex-wrap">
                     <h2 className="text-base sm:text-lg md:text-xl font-bold text-slate-900 dark:text-slate-100">
-                      Dual-Engine Geospatial Architecture
+                      Google Map &amp; Open Street Map
                     </h2>
                     <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] sm:text-xs font-semibold bg-indigo-50 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-500/30">
                       <Layers className="w-3.5 h-3.5" />
@@ -2049,7 +2059,7 @@ export default function SettingsClient({
                   href="/dashboard/map/google"
                   className="px-3.5 py-2 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1.5 transition-all shadow-sm active:scale-95"
                 >
-                  <Map className="w-3.5 h-3.5 text-blue-500" />
+                  <GoogleMapLogo className="w-4 h-4" />
                   <span>Google Map</span>
                   <ExternalLink className="w-3 h-3 text-slate-400 ml-0.5" />
                 </Link>
@@ -2057,8 +2067,8 @@ export default function SettingsClient({
                   href="/dashboard/map/geoapify"
                   className="px-3.5 py-2 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1.5 transition-all shadow-sm active:scale-95"
                 >
-                  <Navigation className="w-3.5 h-3.5 text-emerald-500" />
-                  <span>MapLibre OSM</span>
+                  <OpenStreetMapLogo className="w-4 h-4" />
+                  <span>Open Street Map</span>
                   <ExternalLink className="w-3 h-3 text-slate-400 ml-0.5" />
                 </Link>
                 <button
@@ -2066,7 +2076,7 @@ export default function SettingsClient({
                   onClick={handleRefreshGeoStats}
                   disabled={isRefreshingGeoStats}
                   className="p-2 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-600 dark:text-slate-300 transition-all shadow-sm cursor-pointer disabled:opacity-50"
-                  title="Refresh Geospatial Metrics"
+                  title="Refresh Map Statistics"
                 >
                   <RefreshCw className={`w-4 h-4 ${isRefreshingGeoStats ? "animate-spin text-blue-500" : ""}`} />
                 </button>
@@ -2088,7 +2098,7 @@ export default function SettingsClient({
             {/* OSM / Geoapify Pin Verified */}
             <div className="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-sm">
               <div className="flex items-center justify-between">
-                <span className="text-xs text-emerald-600 dark:text-emerald-400 font-medium">OSM / Geoapify Pins</span>
+                <span className="text-xs text-emerald-600 dark:text-emerald-400 font-medium">Open Street Map Pins</span>
                 <span className="w-2 h-2 rounded-full bg-emerald-500" />
               </div>
               <div className="text-2xl font-bold text-slate-900 dark:text-slate-100 font-mono mt-1">
@@ -2104,7 +2114,7 @@ export default function SettingsClient({
             {/* Google Maps Pins */}
             <div className="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-sm">
               <div className="flex items-center justify-between">
-                <span className="text-xs text-blue-600 dark:text-blue-400 font-medium">Google Maps Pins</span>
+                <span className="text-xs text-blue-600 dark:text-blue-400 font-medium">Google Map Pins</span>
                 <span className="w-2 h-2 rounded-full bg-blue-500" />
               </div>
               <div className="text-2xl font-bold text-slate-900 dark:text-slate-100 font-mono mt-1">
@@ -2143,10 +2153,10 @@ export default function SettingsClient({
                 <RefreshCw className="w-5 h-5 text-blue-600 dark:text-blue-400 shrink-0" />
                 <div>
                   <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100">
-                    Coordinate Parity &amp; Dual-Fallback Engine
+                    Keep Both Maps Up to Date
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Ensures every single business is fully mapped with universal GPS coordinates across both engines.
+                    Makes sure every business has a location on both maps.
                   </p>
                 </div>
               </div>
@@ -2169,10 +2179,10 @@ export default function SettingsClient({
                 1. The synchronizer queries the Google Maps Geocoding API chunk-by-chunk to resolve official Google Place IDs and addresses.
               </p>
               <p>
-                2. If a store cannot be resolved via Google Geocoding, it automatically copies the verified OpenStreetMap coordinates.
+                2. If a store cannot be resolved via Google Geocoding, it automatically copies the verified Open Street Map coordinates.
               </p>
               <p>
-                3. This guarantees <strong>100% pin coverage</strong> on Google Maps without wasting your Google Cloud quota or dropping any location data!
+                3. This guarantees <strong>100% pin coverage</strong> on Google Map without wasting your Google Cloud quota or dropping any location data!
               </p>
             </div>
 
@@ -2185,7 +2195,7 @@ export default function SettingsClient({
                     All {geoStats.totalBusinesses} Business Locations Fully Synchronized
                   </span>
                   <span className="text-emerald-700 dark:text-emerald-400 text-xs">
-                    Both Google Maps and MapLibre OSM engines have verified coordinates. Zero stores are missing map pins.
+                    Both Google Map and Open Street Map have verified coordinates. Zero stores are missing map pins.
                   </span>
                 </div>
               </div>
@@ -2194,7 +2204,7 @@ export default function SettingsClient({
               geoStats && (
                 <div className="space-y-2">
                   <div className="flex items-center justify-between text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    <span>Google Maps Pin Coverage</span>
+                    <span>Google Map Pin Coverage</span>
                     <span className="font-mono text-blue-600 dark:text-blue-400">
                       {geoStats.totalBusinesses > 0
                         ? `${Math.round((geoStats.googleLocatedCount / geoStats.totalBusinesses) * 100)}% (${geoStats.googleLocatedCount} / ${geoStats.totalBusinesses})`
@@ -2260,8 +2270,8 @@ export default function SettingsClient({
                       {geoStats?.missingGoogleCount === 0
                         ? "All Pins Synchronized"
                         : isSyncPaused
-                        ? "Resume Google Pin Sync"
-                        : "Start Google Maps Pin Sync"}
+                        ? "Resume Google Map Pin Sync"
+                        : "Start Google Map Pin Sync"}
                     </span>
                   </button>
                 )}
@@ -2613,6 +2623,10 @@ export default function SettingsClient({
             </form>
           </div>
         </div>
+      )}
+
+      {memberLoginDetails && (
+        <MemberLoginDetailsModal details={memberLoginDetails} onClose={() => setMemberLoginDetails(null)} />
       )}
 
       {/* ═══════════════════════════════════════════════════════════════════ */}

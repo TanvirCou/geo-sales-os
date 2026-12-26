@@ -5,7 +5,7 @@ import { getSession } from "@/lib/auth";
 import { hasPermission } from "@/lib/permissions";
 import GeoapifyMapClient from "@/components/maps/GeoapifyMapClient";
 
-export const metadata: Metadata = { title: "Territory Sales Map — MapLibre" };
+export const metadata: Metadata = { title: "Territory Sales Map — Open Street Map" };
 
 export default async function GeoapifyMapPage({
   searchParams,
@@ -31,7 +31,7 @@ export default async function GeoapifyMapPage({
           <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100 flex items-center gap-2.5">
             <span>Territory Sales Map</span>
             <span className="text-xs px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-semibold border border-emerald-200 dark:border-emerald-500/20">
-              MapLibre
+              Open Street Map
             </span>
           </h1>
           <p className="text-sm md:text-base text-slate-500 dark:text-slate-400 mt-1">

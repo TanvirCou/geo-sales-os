@@ -31,7 +31,7 @@ export default function MapLoading() {
       </div>
 
       {/* 3. Main Map Canvas Skeleton Container */}
-      <div className="relative w-full h-[55vh] min-h-[360px] sm:min-h-[480px] lg:h-[calc(100vh-16rem)] rounded-2xl overflow-hidden bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-lg flex flex-col justify-between">
+      <div className="relative w-full h-[max(27.5rem,70svh)] sm:h-135 lg:h-[calc(100vh-16rem)] rounded-2xl overflow-hidden bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-lg flex flex-col justify-between">
         
         {/* Map Coordinate Grid Lines */}
         <div
@@ -60,7 +60,7 @@ export default function MapLoading() {
 
           <div className="space-y-1">
             <h3 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100">
-              Loading Map Engine...
+              Loading Map...
             </h3>
             <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">
               Syncing client locations and prospect data...

@@ -1,7 +1,12 @@
 const http = require('http');
-const next = require('next');
 
+// The order sync timer (src/instrumentation.ts) reads these, so set them even when the
+// server is started without ecosystem.config.cjs
+process.env.NODE_ENV = 'production';
 const port = parseInt(process.env.PORT, 10) || 3010;
+process.env.PORT = String(port);
+
+const next = require('next');
 const app = next({ dev: false, hostname: '0.0.0.0', port });
 const handle = app.getRequestHandler();
 
