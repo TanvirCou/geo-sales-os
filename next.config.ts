@@ -21,6 +21,8 @@ const nextConfig: NextConfig = {
 
   // Allow production domain and local origins for Server Actions
   experimental: {
+    // Let `next dev` point out security upgrades for Next.js
+    agentUpgrade: "security",
     serverActions: {
       allowedOrigins: [
         "geosales.colorhutbd.xyz",
