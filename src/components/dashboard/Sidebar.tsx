@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { logoutAction } from "@/actions/auth";
+import { LogoMark } from "@/components/ui/LogoMark";
 import { hasPermission } from "@/lib/permissions";
 
 const navSections = [
@@ -139,12 +140,7 @@ export function DashboardSidebar({
     <aside className="hidden lg:flex w-64 h-screen sticky top-0 shrink-0 bg-white dark:bg-slate-950 border-r border-slate-200 dark:border-slate-800/80 flex-col z-40 select-none transition-colors duration-150">
       {/* Brand Header */}
       <div className="h-16 px-6 flex items-center gap-3 border-b border-slate-200 dark:border-slate-800/80 shrink-0">
-        <div className="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center text-white font-bold text-sm shadow-md shadow-blue-600/30">
-          <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-            <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-            <polyline points="9 22 9 12 15 12 15 22" />
-          </svg>
-        </div>
+        <LogoMark className="w-8 h-8 rounded-lg shadow-md shadow-blue-600/30 shrink-0" />
         <div className="flex flex-col">
           <div className="flex items-center gap-1.5">
             <span className="text-sm font-bold text-slate-900 dark:text-white tracking-tight">GeoSales OS</span>

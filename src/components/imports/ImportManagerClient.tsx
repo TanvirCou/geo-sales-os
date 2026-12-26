@@ -225,7 +225,7 @@ export default function ImportManagerClient() {
         let businessName = "";
         let businessPriority = 0;
         let category = "";
-        let location = "";
+        const locationParts: { rank: number; text: string }[] = [];
         let totalPrice: number | null = null;
         let phoneRaw = "";
         let date = "";
@@ -271,15 +271,26 @@ export default function ImportManagerClient() {
           ) {
             phoneRaw = strVal;
           } else if (
-            norm.includes("address") ||
-            norm.includes("location") ||
-            norm.includes("area") ||
-            norm.includes("city") ||
-            norm.includes("destination") ||
-            norm.includes("thana") ||
-            norm.includes("district")
+            !/email|ipaddress|pickup|sender|merchant/.test(norm) &&
+            (norm.includes("address") ||
+              norm.includes("location") ||
+              norm.includes("area") ||
+              norm.includes("city") ||
+              norm.includes("destination") ||
+              norm.includes("thana") ||
+              norm.includes("upazila") ||
+              norm.includes("district"))
           ) {
-            location = strVal;
+            // Sheets often split the address over several columns: keep all of it, with the
+            // full address first and the district last.
+            const rank = /address|location|destination/.test(norm)
+              ? 0
+              : norm.includes("area")
+              ? 1
+              : norm.includes("district")
+              ? 3
+              : 2;
+            locationParts.push({ rank, text: strVal });
           } else if (
             !isChargeOrFee &&
             (norm.includes("amount") ||
@@ -407,11 +418,19 @@ export default function ImportManagerClient() {
           ? consignmentId.trim()
           : (cleanOrderId || cleanTracking || undefined);
 
+        const location = locationParts
+          .sort((a, b) => a.rank - b.rank)
+          .reduce<string[]>((parts, { text }) => {
+            const known = parts.join(", ").toLowerCase();
+            return isValid(text) && !known.includes(text.toLowerCase()) ? [...parts, text] : parts;
+          }, [])
+          .join(", ");
+
         return {
           rowId: `row_${idx + 1}`,
           businessName: businessName || `Business ${idx + 1}`,
           category: category || "General",
-          location: location || "Dhaka",
+          location,
           totalPrice,
           phoneRaw,
           date,
@@ -523,6 +542,7 @@ export default function ImportManagerClient() {
             longitude: suggestion.longitude,
             formattedAddress: suggestion.formattedAddress,
             confidence: 1.0,
+            manualLocation: true,
             osmLatitude: suggestion.latitude,
             osmLongitude: suggestion.longitude,
             osmPlaceId: suggestion.placeId,

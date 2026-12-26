@@ -5,6 +5,8 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { logoutAction } from "@/actions/auth";
 import { hasPermission } from "@/lib/permissions";
+import { LogoMark } from "@/components/ui/LogoMark";
+import { InstallAppButton } from "@/components/ui/InstallAppButton";
 
 export function MobileBottomNav({
   adminName = "Admin User",
@@ -91,7 +93,7 @@ export function MobileBottomNav({
       {/* Fixed Native App-Style Bottom Bar (Mobile Only) */}
       <nav
         aria-label="Mobile Bottom Navigation"
-        className="fixed bottom-0 left-0 right-0 z-40 lg:hidden bg-white/95 dark:bg-slate-950/95 backdrop-blur-lg border-t border-slate-200 dark:border-slate-800/80 px-2 py-1.5 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] dark:shadow-[0_-4px_20px_rgba(0,0,0,0.4)]"
+        className="fixed bottom-0 left-0 right-0 z-40 lg:hidden bg-white/95 dark:bg-slate-950/95 backdrop-blur-lg border-t border-slate-200 dark:border-slate-800/80 px-2 pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] shadow-[0_-4px_20px_rgba(0,0,0,0.06)] dark:shadow-[0_-4px_20px_rgba(0,0,0,0.4)]"
       >
         <div className="flex items-center justify-around max-w-md mx-auto">
           {primaryTabs.map((tab) => (
@@ -152,16 +154,14 @@ export function MobileBottomNav({
 
           {/* Bottom Sheet Modal Container */}
           <div
-            className="fixed bottom-0 left-0 right-0 max-h-[85vh] overflow-y-auto bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 rounded-t-3xl p-5 shadow-2xl z-50 text-slate-900 dark:text-slate-100 space-y-4"
+            className="fixed bottom-0 left-0 right-0 max-h-[85vh] overflow-y-auto bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 rounded-t-3xl p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl z-50 text-slate-900 dark:text-slate-100 space-y-4"
           >
             {/* Drag Handle Indicator */}
             <div className="w-12 h-1.5 rounded-full bg-slate-300 dark:bg-slate-700 mx-auto" />
 
             <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
               <div className="flex items-center gap-2">
-                <div className="w-7 h-7 rounded-lg bg-blue-600 flex items-center justify-center text-white font-bold text-xs">
-                  G
-                </div>
+                <LogoMark className="w-7 h-7" />
                 <div>
                   <h3 className="text-sm font-bold">GeoSales OS</h3>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400">Territory Sales & CRM</p>
@@ -283,6 +283,7 @@ export function MobileBottomNav({
 
             {/* Profile & Logout Section */}
             <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2.5">
+              <InstallAppButton />
               <Link
                 href="/dashboard/settings"
                 onClick={closeMore}

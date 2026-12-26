@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { OrderStatus } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { decrypt } from "@/lib/encryption";
+import { mapSteadfastStatus } from "@/lib/steadfast-status";
 import { resolveDualGeocoding } from "@/lib/geocoding";
 import { extractDistrictFromText } from "@/lib/district-resolver";
 
@@ -67,22 +68,7 @@ export async function POST(req: NextRequest) {
   const codAmount = body.cod_amount ?? body.codAmount ?? null;
 
   // 3. Map Steadfast status to internal OrderStatus
-  let targetStatus: OrderStatus | null = null;
-
-  if (rawStatus.includes("deliver") && !rawStatus.includes("cancel") && !rawStatus.includes("return")) {
-    targetStatus = OrderStatus.COMPLETED;
-  } else if (rawStatus.includes("cancel") || rawStatus.includes("return")) {
-    targetStatus = OrderStatus.CANCELLED;
-  } else if (rawStatus.includes("partial")) {
-    targetStatus = OrderStatus.PARTIAL;
-  } else if (
-    rawStatus.includes("pending") ||
-    rawStatus.includes("in_review") ||
-    rawStatus.includes("hold") ||
-    rawStatus.includes("picked")
-  ) {
-    targetStatus = OrderStatus.PENDING;
-  }
+  const targetStatus = mapSteadfastStatus(rawStatus);
 
   // 4. Find matching Order in database
   const orderWhereConditions: any[] = [];
@@ -164,16 +150,18 @@ export async function POST(req: NextRequest) {
         let bizId = existingBiz?.id;
         if (!bizId) {
           const dual = await resolveDualGeocoding(recipientName, recipientAddress, { mode: "BOTH" });
-          const district = extractDistrictFromText(dual.primaryFormattedAddress || recipientAddress);
+          const district =
+            extractDistrictFromText(recipientAddress) ||
+            extractDistrictFromText(dual.primaryFormattedAddress);
 
           const newBiz = await db.business.create({
             data: {
               name: recipientName,
-              address: dual.primaryFormattedAddress || recipientAddress,
+              address: recipientAddress || dual.primaryFormattedAddress,
               phoneRaw: recipientPhone,
               phoneNormalized: phoneNorm,
               district,
-              area: recipientAddress.split(",")[0]?.trim() || district,
+              area: recipientAddress || district,
               latitude: dual.primaryLatitude,
               longitude: dual.primaryLongitude,
               osmLatitude: dual.osm?.latitude,
@@ -218,7 +206,7 @@ export async function POST(req: NextRequest) {
     } else {
       processingError = `No order found matching invoice: "${invoice}" or consignmentId: "${consignmentId}"`;
     }
-  } else if (!targetStatus) {
+  } else if (rawStatus) {
     processingError = `Unrecognized status string: "${rawStatus}"`;
   }
 

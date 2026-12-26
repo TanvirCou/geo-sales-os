@@ -3,11 +3,12 @@
 import { db } from "@/lib/db";
 import { requireAuth } from "./auth";
 import { revalidatePath } from "next/cache";
-import { OrderStatus } from "@prisma/client";
 import { encrypt, decrypt } from "@/lib/encryption";
-
-// Steadfast Courier API official endpoint (powered by Packzy engine)
-const STEADFAST_API_BASE = "https://portal.packzy.com/api/v1";
+import {
+  STEADFAST_API_BASE,
+  executeSteadfastOrderSync,
+  type SteadfastSyncResult,
+} from "@/lib/steadfast-sync";
 
 export interface CourierConfigDTO {
   id?: string;
@@ -379,137 +380,11 @@ export async function testSteadfastConnection(
   }
 }
 
-// ── 4. Core Sync of Pending Steadfast Orders (Shared by UI & Automated Cron) ──
-export async function executeSteadfastOrderSync(batchLimit: number = 50): Promise<{
-  success: boolean;
-  checkedCount: number;
-  updatedCount: number;
-  lastSyncedAt?: string;
-  error?: string;
-}> {
-  const config = await db.courierConfig.findUnique({
-    where: { provider: "steadfast" },
-  });
-
-  if (!config || !config.apiKey || !config.secretKey) {
-    return {
-      success: false,
-      checkedCount: 0,
-      updatedCount: 0,
-      error: "Steadfast API Key and Secret Key are not configured in Settings.",
-    };
-  }
-
-  // Find all pending orders that have an external order ID or were marked from steadfast
-  const pendingOrders = await db.order.findMany({
-    where: {
-      status: OrderStatus.PENDING,
-      OR: [
-        { externalOrderId: { not: null } },
-        { consignmentId: { not: null } },
-        { source: "steadfast" },
-      ],
-    },
-    take: 50, // Batch limit per sync
-  });
-
-  if (pendingOrders.length === 0) {
-    await db.courierConfig.update({
-      where: { provider: "steadfast" },
-      data: { lastSyncedAt: new Date() },
-    });
-    return {
-      success: true,
-      checkedCount: 0,
-      updatedCount: 0,
-    };
-  }
-
-  let updatedCount = 0;
-
-  for (const order of pendingOrders) {
-    const lookupId = order.consignmentId || order.externalOrderId || order.id;
-    if (!lookupId) continue;
-
-    try {
-      const url = order.consignmentId
-        ? `${STEADFAST_API_BASE}/status_by_cid/${order.consignmentId}`
-        : `${STEADFAST_API_BASE}/status_by_invoice/${encodeURIComponent(lookupId)}`;
-
-      const res = await fetch(url, {
-        method: "GET",
-        headers: {
-          "Api-Key": decrypt(config.apiKey),
-          "Secret-Key": decrypt(config.secretKey),
-          "Content-Type": "application/json",
-        },
-        cache: "no-store",
-      });
-
-      if (!res.ok) continue;
-
-      const data = await res.json().catch(() => null);
-      if (!data || data.status !== 200) continue;
-
-      const rawStatus = (data.delivery_status || data.status || "").toLowerCase().trim();
-      if (!rawStatus) continue;
-
-      let newStatus: OrderStatus = order.status;
-
-      if (rawStatus.includes("deliver") && !rawStatus.includes("cancel")) {
-        newStatus = OrderStatus.COMPLETED;
-      } else if (rawStatus.includes("cancel") || rawStatus.includes("return")) {
-        newStatus = OrderStatus.CANCELLED;
-      } else if (rawStatus.includes("partial")) {
-        newStatus = OrderStatus.PARTIAL;
-      }
-
-      if (newStatus !== order.status || rawStatus !== order.sourceStatusRaw) {
-        await db.order.update({
-          where: { id: order.id },
-          data: {
-            status: newStatus,
-            sourceStatusRaw: rawStatus,
-            source: order.source || "steadfast",
-            updatedAt: new Date(),
-          },
-        });
-        updatedCount++;
-      }
-    } catch (e) {
-      console.warn(`Failed to sync Steadfast order ${order.id}:`, e);
-    }
-  }
-
-  const syncTimestamp = new Date();
-  await db.courierConfig.update({
-    where: { provider: "steadfast" },
-    data: { lastSyncedAt: syncTimestamp },
-  });
-
-  revalidatePath("/dashboard");
-  revalidatePath("/dashboard/orders");
-  revalidatePath("/dashboard/businesses");
-  revalidatePath("/dashboard/settings");
-
-  return {
-    success: true,
-    checkedCount: pendingOrders.length,
-    updatedCount,
-    lastSyncedAt: syncTimestamp.toISOString(),
-  };
-}
-
+// ── 4. Manual Sync of Pending Steadfast Orders ───────────────────────────────
 /**
  * UI Server Action: Requires user login session.
  */
-export async function syncSteadfastOrders(): Promise<{
-  success: boolean;
-  checkedCount: number;
-  updatedCount: number;
-  lastSyncedAt?: string;
-  error?: string;
-}> {
+export async function syncSteadfastOrders(): Promise<SteadfastSyncResult> {
   await requireAuth();
   return executeSteadfastOrderSync();
 }
@@ -534,10 +409,10 @@ export async function getRecentWebhookEvents(
 
   const [total, events] = await Promise.all([
     db.webhookEvent.count({
-      where: { provider: "steadfast" },
+      where: { provider: { in: ["steadfast", "steadfast_cron"] } },
     }),
     db.webhookEvent.findMany({
-      where: { provider: "steadfast" },
+      where: { provider: { in: ["steadfast", "steadfast_cron"] } },
       orderBy: { createdAt: "desc" },
       skip: (safePage - 1) * safePageSize,
       take: safePageSize,

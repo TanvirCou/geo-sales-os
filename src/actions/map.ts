@@ -22,7 +22,8 @@ export interface MapBusiness {
   coordinateSource?: string | null;
   isLocated: boolean;
   orderCount: number;
-  markerColor: "green" | "red"; // Core rule: Orders >= 1 -> GREEN, Orders = 0 -> RED
+  pendingOrderCount: number;
+  markerColor: "green" | "yellow"; // Client with an undelivered order -> YELLOW, otherwise GREEN
 }
 
 export interface MapFilterParams {
@@ -30,8 +31,18 @@ export interface MapFilterParams {
   category?: string;
   district?: string;
   area?: string;
-  orderColor?: "ALL" | "GREEN" | "RED";
+  orderColor?: "ALL" | "GREEN" | "YELLOW" | "RED";
   engine?: "GOOGLE" | "GEOAPIFY" | "AUTO";
+}
+
+/** Number of orders still in progress, per business. */
+async function getPendingOrderCounts(): Promise<Map<string, number>> {
+  const groups = await db.order.groupBy({
+    by: ["businessId"],
+    where: { status: "PENDING" },
+    _count: { _all: true },
+  });
+  return new Map(groups.map((g) => [g.businessId, g._count._all]));
 }
 
 export async function getMapBusinesses(params?: MapFilterParams) {
@@ -67,14 +78,18 @@ export async function getMapBusinesses(params?: MapFilterParams) {
     ];
   }
 
-  // Core rule: Orders >= 1 -> GREEN, Orders = 0 -> RED
-  if (orderColor === "GREEN") {
+  // Core rule: a pending order -> YELLOW, other orders -> GREEN, no orders -> RED
+  if (orderColor === "YELLOW") {
+    whereClause.orders = { some: { status: "PENDING" } };
+  } else if (orderColor === "GREEN") {
     whereClause.orders = { some: {} };
   } else if (orderColor === "RED") {
     whereClause.orders = { none: {} };
   }
 
-  const businesses = await db.business.findMany({
+  const [pendingCounts, businesses] = await Promise.all([
+    getPendingOrderCounts(),
+    db.business.findMany({
     where: whereClause,
     select: {
       id: true,
@@ -98,7 +113,8 @@ export async function getMapBusinesses(params?: MapFilterParams) {
       },
     },
     orderBy: { name: "asc" },
-  });
+    }),
+  ]);
 
   const allFiltered: MapBusiness[] = businesses.map((b) => {
     const customLat = b.customLatitude ? Number(b.customLatitude) : null;
@@ -129,7 +145,8 @@ export async function getMapBusinesses(params?: MapFilterParams) {
 
     const isLocated = lat !== null && lng !== null;
     const orderCount = b._count.orders;
-    const markerColor = "green"; // All registered company businesses in DB are GREEN clients
+    const pendingOrderCount = pendingCounts.get(b.id) ?? 0;
+    const markerColor = pendingOrderCount > 0 ? ("yellow" as const) : ("green" as const);
 
     return {
       id: b.id,
@@ -150,6 +167,7 @@ export async function getMapBusinesses(params?: MapFilterParams) {
       coordinateSource: b.coordinateSource,
       isLocated,
       orderCount,
+      pendingOrderCount,
       markerColor,
     };
   });
@@ -166,7 +184,7 @@ export async function getMapBusinesses(params?: MapFilterParams) {
     locatedCount: located.length,
     unlocatedCount: unlocated.length,
     greenCount: allFiltered.filter((b) => b.markerColor === "green").length,
-    redCount: allFiltered.filter((b) => b.markerColor === "red").length,
+    yellowCount: allFiltered.filter((b) => b.markerColor === "yellow").length,
   };
 }
 
@@ -182,7 +200,8 @@ export interface RestaurantProspect {
   isArchived?: boolean;
   clientBusinessId?: string;
   orderCount?: number;
-  markerColor: "green" | "red" | "gray";
+  pendingOrderCount?: number;
+  markerColor: "green" | "yellow" | "red" | "gray";
 }
 
 export async function fetchLiveRestaurantProspects(params: {
@@ -490,6 +509,7 @@ export async function searchLivePlacesAcrossBD(query: string): Promise<Restauran
     }
 
     // Match with existing DB client businesses
+    const pendingCounts = await getPendingOrderCounts();
     const dbClients = await db.business.findMany({
       where: { isActive: true },
       select: {
@@ -547,7 +567,8 @@ export async function searchLivePlacesAcrossBD(query: string): Promise<Restauran
           isClient,
           clientBusinessId: matched?.id,
           orderCount,
-          markerColor: isClient ? "green" : "red",
+          pendingOrderCount: matched ? pendingCounts.get(matched.id) ?? 0 : 0,
+          markerColor: !matched ? "red" : pendingCounts.has(matched.id) ? "yellow" : "green",
         };
       });
 

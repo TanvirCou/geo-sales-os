@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import { ThemeProvider } from "@/components/theme/ThemeContext";
 import "./globals.css";
@@ -17,6 +17,11 @@ export const metadata: Metadata = {
   description:
     "Enterprise geospatial CRM and sales territory intelligence platform across Bangladesh with route planning, order tracking, and live executive analytics.",
   robots: { index: true, follow: true },
+  appleWebApp: { capable: true, title: "GeoSales", statusBarStyle: "default" },
+};
+
+export const viewport: Viewport = {
+  viewportFit: "cover", // lets the bottom bar pad itself for the phone's gesture area
 };
 
 export default function RootLayout({
@@ -38,6 +43,13 @@ export default function RootLayout({
                   document.documentElement.classList.add('dark');
                 }
               } catch (e) {}
+              // Kept for the "Install App" button; Chrome still shows its own suggestion
+              function saveInstallPrompt(event) {
+                window.__installPrompt = event;
+                window.dispatchEvent(new Event('installpromptchange'));
+              }
+              window.addEventListener('beforeinstallprompt', saveInstallPrompt);
+              window.addEventListener('appinstalled', function () { saveInstallPrompt(null); });
             `,
           }}
         />

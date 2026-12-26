@@ -4,7 +4,6 @@ import { db } from "@/lib/db";
 import { requireAuth } from "./auth";
 import { hasPermission } from "@/lib/permissions";
 import { revalidatePath } from "next/cache";
-import { geocodeLocation } from "./import";
 import { extractDistrictFromText } from "@/lib/district-resolver";
 import {
   resolveDualGeocoding,
@@ -255,8 +254,10 @@ export async function geocodeAddressAction(
     return { success: false, error: "Please enter an address or area to search." };
   }
   const dual = await resolveDualGeocoding(businessName, location, { mode: "BOTH" });
-  const addressText = dual.primaryFormattedAddress || location;
-  const resolvedDistrict = extractDistrictFromText(addressText);
+  const resolvedDistrict =
+    extractDistrictFromText(location) ||
+    extractDistrictFromText(dual.primaryFormattedAddress) ||
+    undefined;
 
   const isSuccess = dual.primaryLatitude != null && dual.primaryLongitude != null;
 
@@ -506,7 +507,10 @@ export async function createBusiness(data: BusinessInput) {
   // Auto-geocode if coordinates were not provided manually
   if ((latitude == null || longitude == null) && (data.address || data.area)) {
     const locText = [data.address, data.area].filter(Boolean).join(", ");
-    const dual = await resolveDualGeocoding(data.name, locText, { mode: "BOTH" });
+    const dual = await resolveDualGeocoding(data.name, locText, {
+      mode: "BOTH",
+      district: resolvedDistrict,
+    });
     if (dual.primaryLatitude != null && dual.primaryLongitude != null) {
       latitude = dual.primaryLatitude;
       longitude = dual.primaryLongitude;
@@ -523,7 +527,8 @@ export async function createBusiness(data: BusinessInput) {
   // Auto-resolve district if missing or generic
   if (!resolvedDistrict || resolvedDistrict === "Dhaka") {
     resolvedDistrict = extractDistrictFromText(
-      [formattedAddress, data.address, data.area].filter(Boolean).join(" ")
+      [data.area, data.address, formattedAddress].filter(Boolean).join(", "),
+      resolvedDistrict
     );
   }
 
@@ -654,7 +659,10 @@ export async function updateBusiness(id: string, data: BusinessInput) {
   // Auto-geocode if coordinates were not provided manually
   if ((latitude == null || longitude == null) && (data.address || data.area)) {
     const locText = [data.address, data.area].filter(Boolean).join(", ");
-    const dual = await resolveDualGeocoding(data.name, locText, { mode: "BOTH" });
+    const dual = await resolveDualGeocoding(data.name, locText, {
+      mode: "BOTH",
+      district: resolvedDistrict,
+    });
     if (dual.primaryLatitude != null && dual.primaryLongitude != null) {
       latitude = dual.primaryLatitude;
       longitude = dual.primaryLongitude;
@@ -670,7 +678,8 @@ export async function updateBusiness(id: string, data: BusinessInput) {
 
   if (!resolvedDistrict || resolvedDistrict === "Dhaka") {
     resolvedDistrict = extractDistrictFromText(
-      [formattedAddress, data.address, data.area].filter(Boolean).join(" ")
+      [data.area, data.address, formattedAddress].filter(Boolean).join(", "),
+      resolvedDistrict
     );
   }
 

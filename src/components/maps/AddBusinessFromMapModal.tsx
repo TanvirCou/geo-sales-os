@@ -37,7 +37,7 @@ export default function AddBusinessFromMapModal({
     if (!dist) return "Dhaka";
     const clean = dist.trim().toLowerCase();
     const found = BANGLADESH_DISTRICTS.find(
-      (d) => d.name.toLowerCase() === clean || d.aliases.some((a) => a.toLowerCase() === clean)
+      (d) => d.name.toLowerCase() === clean || [...d.names, ...d.localities].includes(clean)
     );
     return found ? found.name : "Dhaka";
   };

@@ -51,6 +51,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <ThemeContext.Provider value={{ theme, toggleTheme, setTheme }}>
+      {/* Colors the phone's status bar; React moves it into <head> */}
+      <meta name="theme-color" content={theme === "dark" ? "#020617" : "#ffffff"} />
       {children}
     </ThemeContext.Provider>
   );

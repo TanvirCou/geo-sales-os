@@ -6,6 +6,7 @@ import { hasPermission } from "@/lib/permissions";
 import { revalidatePath } from "next/cache";
 import { OrderStatus, Prisma } from "@prisma/client";
 import { extractDistrictFromText } from "@/lib/district-resolver";
+import { findMatchingBusiness } from "@/lib/place-matching";
 import {
   resolveDualGeocoding,
   geocodeGoogleMaps,
@@ -47,6 +48,8 @@ export interface ResolvedImportRow {
   formattedAddress?: string;
   confidence?: number;
   businessDedupeKey: string;
+  /** Set when a person picked the location in the review table. */
+  manualLocation?: boolean;
   consignmentId?: string;
   trackingCode?: string;
   orderId?: string;
@@ -109,189 +112,6 @@ export async function normalizePhone(raw?: string): Promise<string> {
     digits = "0" + digits.slice(3);
   }
   return digits;
-}
-
-// ── 2. Geocoding Service (POI-Aware Autocomplete + Area Fallback) ─────────────
-const STOP_WORDS = new Set([
-  "road", "rd", "lane", "ln", "avenue", "ave", "street", "st", "sarani",
-  "house", "holding", "sector", "sec", "plot", "block", "bangladesh", "bd"
-]);
-
-function extractKeyTerms(text: string): string[] {
-  return (text || "")
-    .toLowerCase()
-    .replace(/[^a-z0-9\s]/g, " ")
-    .split(/\s+/)
-    .filter((t) => t.length > 2 && !STOP_WORDS.has(t));
-}
-
-export async function geocodeLocation(
-  businessName: string,
-  location: string
-): Promise<GeocodeResult> {
-  const apiKey =
-    process.env.GEOAPIFY_SERVER_API_KEY ||
-    process.env.NEXT_PUBLIC_GEOAPIFY_API_KEY;
-
-  if (!apiKey) {
-    return { success: false, error: "Geoapify API key is not configured." };
-  }
-
-  try {
-    const bName = (businessName || "").trim();
-    const loc = (location || "").trim();
-    const locTerms = extractKeyTerms(loc);
-    const nameTerms = extractKeyTerms(bName);
-    const detectedDistrict = extractDistrictFromText(loc);
-
-    const areaOnly = loc
-      .replace(/\b(road|rd|lane|ln|avenue|ave|street|st|sarani|house|holding|sector|sec|plot|block)\b/gi, "")
-      .replace(/\s+/g, " ")
-      .trim();
-
-    const makeUrl = (q: string, limit = 5) =>
-      `https://api.geoapify.com/v1/geocode/autocomplete?text=${encodeURIComponent(
-        q
-      )}&filter=countrycode:bd&limit=${limit}&apiKey=${apiKey}`;
-
-    // ── Phase 1: POI Search (for shops, restaurants, bakeries, markets) ──────
-    if (bName) {
-      const poiQueries = new Set<string>();
-      if (areaOnly && areaOnly.toLowerCase() !== loc.toLowerCase()) {
-        poiQueries.add(`${bName} ${areaOnly}`);
-      }
-      poiQueries.add(`${bName} ${loc}`);
-      poiQueries.add(bName);
-
-      const responses = await Promise.all(
-        [...poiQueries].map((q) =>
-          fetch(makeUrl(q, 5), { cache: "no-store" })
-            .then((r) => r.json())
-            .catch(() => null)
-        )
-      );
-
-      let bestPoi: GeocodeResult | null = null;
-      let bestPoiScore = 0;
-
-      for (const data of responses) {
-        for (const feat of data?.features || []) {
-          const props = feat.properties || {};
-          const [lon, lat] = feat.geometry?.coordinates || [props.lon, props.lat];
-          if (lat == null || lon == null) continue;
-
-          const formatted = (props.formatted || "").toLowerCase();
-          const locMatchCount = locTerms.filter((t) => formatted.includes(t)).length;
-          const nameMatchCount = nameTerms.filter((t) => formatted.includes(t)).length;
-          const districtMatches = detectedDistrict && formatted.includes(detectedDistrict.toLowerCase());
-
-          // Anti-poison guard: if user provided location terms (e.g. Uttara), the result
-          // MUST match at least one location term or the district. Never match a random bakery in Gulshan!
-          if (locTerms.length > 0 && locMatchCount === 0 && !districtMatches) {
-            continue;
-          }
-
-          const score = (nameMatchCount * 2) + locMatchCount + (districtMatches ? 1 : 0);
-          if (score > bestPoiScore) {
-            bestPoiScore = score;
-            bestPoi = {
-              success: true,
-              placeId: props.place_id || `geo_${Date.now()}`,
-              latitude: Number(lat),
-              longitude: Number(lon),
-              formattedAddress: props.formatted || `${bName}, ${loc}`,
-              confidence: 0.95,
-            };
-          }
-        }
-      }
-
-      if (bestPoi && bestPoiScore >= 2) {
-        return bestPoi;
-      }
-    }
-
-    // ── Phase 2: Area / Neighborhood Fallback Search ─────────────────────────
-    // When the specific business isn't indexed on OpenStreetMap/Geoapify,
-    // pin it accurately to its neighborhood, street, or administrative center.
-    const areaQueries = new Set<string>();
-    if (loc.includes(",")) {
-      const parts = loc.split(",").map((s) => s.trim()).filter(Boolean);
-      if (parts.length >= 2) {
-        areaQueries.add(`${parts.slice(-2).join(" ")}, Bangladesh`);
-        if (detectedDistrict) {
-          areaQueries.add(`${parts[parts.length - 1]}, ${detectedDistrict}, Bangladesh`);
-        }
-      }
-    }
-    if (areaOnly && areaOnly !== loc) {
-      areaQueries.add(`${areaOnly}, Bangladesh`);
-      if (detectedDistrict) {
-        areaQueries.add(`${areaOnly}, ${detectedDistrict}, Bangladesh`);
-      }
-    }
-    if (loc) {
-      areaQueries.add(`${loc}, Bangladesh`);
-    }
-
-    const areaResponses = await Promise.all(
-      [...areaQueries].map((q) =>
-        fetch(makeUrl(q, 4), { cache: "no-store" })
-          .then((r) => r.json())
-          .catch(() => null)
-      )
-    );
-
-    let bestArea: GeocodeResult | null = null;
-    let bestAreaScore = 0;
-
-    for (const data of areaResponses) {
-      for (const feat of data?.features || []) {
-        const props = feat.properties || {};
-        const [lon, lat] = feat.geometry?.coordinates || [props.lon, props.lat];
-        if (lat == null || lon == null) continue;
-
-        const formatted = (props.formatted || "").toLowerCase();
-        const locMatchCount = locTerms.filter((t) => formatted.includes(t)).length;
-        const districtMatches = detectedDistrict && formatted.includes(detectedDistrict.toLowerCase());
-
-        // Validate that this area match actually shares terms or district
-        if (locTerms.length > 0 && locMatchCount === 0 && !districtMatches) {
-          continue;
-        }
-
-        const score = (locMatchCount * 2) + (districtMatches ? 2 : 0);
-        if (score > bestAreaScore) {
-          bestAreaScore = score;
-          bestArea = {
-            success: true,
-            placeId: props.place_id || `geo_${Date.now()}`,
-            latitude: Number(lat),
-            longitude: Number(lon),
-            formattedAddress: props.formatted || loc,
-            confidence: 0.75,
-          };
-        }
-      }
-    }
-
-    if (bestArea && bestAreaScore > 0) {
-      return bestArea;
-    }
-
-    // ── Phase 3: No reliable match ───────────────────────────────────────────
-    // Mark as needing location rather than guessing random coordinates in other divisions
-    return {
-      success: false,
-      error: "Location could not be recognized reliably. Manual assignment needed.",
-    };
-  } catch (err: any) {
-    console.error("Geocoding fetch error:", err);
-    return {
-      success: false,
-      error: err.message || "Network error during geocoding.",
-    };
-  }
 }
 
 // ── 3. Quick Suggestions for Manual Fix Modal ────────────────────────────────
@@ -362,14 +182,10 @@ async function resolveSingleBusinessRow(
   existingBusinesses: any[],
   geocodeEngine: "BOTH" | "GOOGLE" | "GEOAPIFY" = "BOTH"
 ): Promise<CachedBusinessResolution> {
-  const matchedDb = existingBusinesses.find((b) => {
-    if (phoneNorm && b.phoneNormalized && phoneNorm === b.phoneNormalized) {
-      return true;
-    }
-    return (
-      b.name.toLowerCase().trim() === raw.businessName.toLowerCase().trim()
-    );
-  });
+  const matchedDb = findMatchingBusiness(
+    { name: raw.businessName, phoneNormalized: phoneNorm, location: raw.location },
+    existingBusinesses
+  );
 
   const existingLat = matchedDb?.latitude ? Number(matchedDb.latitude) : undefined;
   const existingLng = matchedDb?.longitude ? Number(matchedDb.longitude) : undefined;
@@ -392,7 +208,7 @@ async function resolveSingleBusinessRow(
   const needsOsm = (geocodeEngine === "BOTH" || geocodeEngine === "GEOAPIFY") && !resolvedOsmLat;
 
   let providerUsed: "BOTH" | "GOOGLE" | "GEOAPIFY" | "NONE" = "NONE";
-  let confidence = 0.9;
+  let confidence: number | undefined;
 
   if (needsGoogle && needsOsm) {
     const dual = await resolveDualGeocoding(raw.businessName, raw.location, { mode: geocodeEngine });
@@ -409,6 +225,7 @@ async function resolveSingleBusinessRow(
       resolvedGoogleAddress = dual.google.formattedAddress;
     }
     providerUsed = dual.providerUsed;
+    confidence = (dual.google?.success ? dual.google : dual.osm)?.confidence;
   } else if (needsGoogle) {
     const gRes = await geocodeGoogleMaps(raw.businessName, raw.location);
     if (gRes.success && gRes.latitude != null && gRes.longitude != null) {
@@ -417,6 +234,7 @@ async function resolveSingleBusinessRow(
       resolvedGooglePlaceId = gRes.placeId;
       resolvedGoogleAddress = gRes.formattedAddress;
       providerUsed = "GOOGLE";
+      confidence = gRes.confidence;
     }
   } else if (needsOsm) {
     const oRes = await geocodeGeoapify(raw.businessName, raw.location);
@@ -426,6 +244,7 @@ async function resolveSingleBusinessRow(
       resolvedOsmPlaceId = oRes.placeId;
       resolvedOsmAddress = oRes.formattedAddress;
       providerUsed = "GEOAPIFY";
+      confidence = oRes.confidence;
     }
   } else {
     providerUsed = (resolvedGoogleLat && resolvedOsmLat) ? "BOTH" : (resolvedGoogleLat ? "GOOGLE" : "GEOAPIFY");
@@ -500,6 +319,7 @@ export async function previewAndGeocodeBatch(
       phoneNormalized: true,
       area: true,
       address: true,
+      district: true,
       latitude: true,
       longitude: true,
       osmLatitude: true,
@@ -645,6 +465,7 @@ export async function previewAndGeocodeChunk(
       phoneNormalized: true,
       area: true,
       address: true,
+      district: true,
       latitude: true,
       longitude: true,
       osmLatitude: true,
@@ -806,7 +627,7 @@ export async function commitImportBatch(rows: ResolvedImportRow[]): Promise<{
 
           // If no existing ID, double-check in DB inside transaction
           if (!businessId) {
-            const existing = await tx.business.findFirst({
+            const sameNameOrPhone = await tx.business.findMany({
               where: {
                 OR: [
                   primaryRow.phoneNormalized
@@ -816,6 +637,14 @@ export async function commitImportBatch(rows: ResolvedImportRow[]): Promise<{
                 ].filter(Boolean) as Prisma.BusinessWhereInput[],
               },
             });
+            const existing = findMatchingBusiness(
+              {
+                name: primaryRow.businessName,
+                phoneNormalized: primaryRow.phoneNormalized,
+                location: primaryRow.location,
+              },
+              sameNameOrPhone
+            );
 
             if (existing) {
               businessId = existing.id;
@@ -918,8 +747,10 @@ export async function commitImportBatch(rows: ResolvedImportRow[]): Promise<{
             const newBiz = await tx.business.create({
               data: {
                 name: primaryRow.businessName,
-                area: primaryRow.location || "Dhaka",
-                district: extractDistrictFromText(`${primaryRow.location} ${primaryRow.formattedAddress || ""}`),
+                area: primaryRow.location || null,
+                district:
+                  extractDistrictFromText(primaryRow.location) ||
+                  extractDistrictFromText(primaryRow.formattedAddress),
                 phoneRaw: primaryRow.phoneRaw,
                 phoneNormalized: primaryRow.phoneNormalized,
                 address: primaryRow.formattedAddress || primaryRow.location,
@@ -935,6 +766,12 @@ export async function commitImportBatch(rows: ResolvedImportRow[]): Promise<{
                 googleLongitude: primaryRow.googleLongitude != null ? primaryRow.googleLongitude : null,
                 googlePlaceId: primaryRow.googlePlaceId || null,
                 googleFormattedAddress: primaryRow.googleFormattedAddress || null,
+                coordinateSource:
+                  primaryRow.latitude == null
+                    ? null
+                    : primaryRow.manualLocation
+                    ? "import_manual"
+                    : "import_geocoded",
                 category: primaryRow.category?.trim() || "General",
                 isActive: true,
               },

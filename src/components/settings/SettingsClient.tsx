@@ -459,7 +459,9 @@ export default function SettingsClient({
       const res = await syncSteadfastOrders();
       if (res.success) {
         toast.success(
-          `Sync completed! Checked ${res.checkedCount} pending order(s), updated ${res.updatedCount} order status(es).`
+          `Sync completed! Checked ${res.checkedCount} pending order(s), updated ${res.updatedCount} order status(es).${
+            res.unknownCount ? ` Steadfast has no status for ${res.unknownCount}.` : ""
+          }`
         );
         setCourierConfig((prev) =>
           prev ? { ...prev, lastSyncedAt: res.lastSyncedAt || new Date().toISOString() } : prev

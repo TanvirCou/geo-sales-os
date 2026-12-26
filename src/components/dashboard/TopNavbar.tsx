@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { LogoMark } from "@/components/ui/LogoMark";
 import { usePathname } from "next/navigation";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 
@@ -81,9 +82,7 @@ export function TopNavbar() {
           href="/dashboard"
           className="flex lg:hidden items-center gap-2 shrink-0 group cursor-pointer"
         >
-          <div className="w-7 h-7 rounded-lg bg-blue-600 flex items-center justify-center text-white font-bold text-xs shadow-sm shadow-blue-600/30 group-hover:scale-105 transition-transform">
-            G
-          </div>
+          <LogoMark className="w-7 h-7 rounded-lg shadow-sm shadow-blue-600/30 group-hover:scale-105 transition-transform" />
           <span className="font-bold text-sm tracking-tight text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
             GeoSales OS
           </span>

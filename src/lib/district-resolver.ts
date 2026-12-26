@@ -1,211 +1,505 @@
-// Bangladesh Districts and Sub-regions mapping for automated extraction from address text
+// Bangladesh districts, their spellings, and well-known localities inside each of them
 
 export interface DistrictDefinition {
   name: string;
-  aliases: string[];
+  division: string;
+  /** Spellings of the district itself. */
+  names: string[];
+  /** Towns, upazilas and areas that identify the district when it is not written out. */
+  localities: string[];
 }
 
 export const BANGLADESH_DISTRICTS: DistrictDefinition[] = [
   {
     name: "Dhaka",
-    aliases: [
-      "dhaka", "ঢাকা", "dhanmondi", "mirpur", "uttara", "gulshan", "banani",
-      "motijheel", "badda", "mohammadpur", "tejgaon", "savar", "keraniganj",
-      "dhamrai", "farmgate", "pallabi", "khilgaon", "ramna", "wari", "lalbagh",
-      "chawkbazar", "new market", "cantonment", "diabari", "aftabnagar", "basundhara", "bashundhara"
-    ],
-  },
-  {
-    name: "Chattogram",
-    aliases: [
-      "chittagong", "chattogram", "চট্টগ্রাম", "ctg", "agrabad", "halishahar",
-      "panchlaish", "nasirabad", "chandgaon", "khulshi", "cox's bazar", "coxs bazar",
-      "কক্সবাজার", "rangamati", "bandarban", "khagrachhari", "রাঙ্গামাটি", "বান্দরবান", "খাগড়াছড়ি"
-    ],
+    division: "Dhaka",
+    names: ["dhaka", "ঢাকা", "dacca"],
+    localities: ["dhanmondi", "ধানমন্ডি", "mirpur", "মিরপুর", "uttara", "উত্তরা", "gulshan", "গুলশান", "banani", "বনানী", "motijheel", "মতিঝিল", "badda", "বাড্ডা", "mohammadpur", "মোহাম্মদপুর", "tejgaon", "তেজগাঁও", "savar", "সাভার", "ashulia", "আশুলিয়া", "keraniganj", "keranigonj", "কেরানীগঞ্জ", "dhamrai", "ধামরাই", "farmgate", "ফার্মগেট", "pallabi", "পল্লবী", "khilgaon", "খিলগাঁও", "khilkhet", "খিলক্ষেত", "ramna", "wari", "lalbagh", "লালবাগ", "diabari", "aftabnagar", "basundhara", "bashundhara", "বসুন্ধরা", "banasree", "বনশ্রী", "rampura", "রামপুরা", "jatrabari", "যাত্রাবাড়ী", "demra", "ডেমরা", "kamrangirchar", "কামরাঙ্গীরচর", "hazaribagh", "হাজারীবাগ", "malibagh", "mogbazar", "moghbazar", "shyamoli", "শ্যামলী", "agargaon", "kafrul", "puran dhaka", "old dhaka", "nawabganj dhaka"],
   },
   {
     name: "Gazipur",
-    aliases: ["gazipur", "গাজীপুর", "tongi", "টঙ্গী", "joydebpur", "জয়দেবপুর", "sreepur", "kaliakair", "kapasia"],
+    division: "Dhaka",
+    names: ["gazipur", "গাজীপুর"],
+    localities: ["tongi", "টঙ্গী", "joydebpur", "জয়দেবপুর", "sreepur", "শ্রীপুর", "kaliakair", "কালিয়াকৈর", "kapasia", "কাপাসিয়া", "mawna", "মাওনা"],
   },
   {
     name: "Narayanganj",
-    aliases: ["narayanganj", "নারায়ণগঞ্জ", "fatullah", "rupganj", "sonargaon", "siddhirganj", "araihazar"],
-  },
-  {
-    name: "Sylhet",
-    aliases: ["sylhet", "সিলেট", "moulvibazar", "মৌলভীবাজার", "habiganj", "হবিগঞ্জ", "sunamganj", "সুনামগঞ্জ", "beanibazar", "golapganj", "sreemangal"],
-  },
-  {
-    name: "Rajshahi",
-    aliases: ["rajshahi", "রাজশাহী", "natore", "নাটোর", "naogaon", "নওগাঁ", "chapainawabganj", "চাঁপাইনবাবগঞ্জ", "bagha", "puthia", "godagari"],
-  },
-  {
-    name: "Bogura",
-    aliases: ["bogra", "bogura", "বগুড়া", "sherpur bogra", "shibganj bogra"],
-  },
-  {
-    name: "Sirajganj",
-    aliases: ["sirajganj", "sirajgonj", "সিরাজগঞ্জ", "shahzadpur", "belkuchi", "ullapara"],
-  },
-  {
-    name: "Pabna",
-    aliases: ["pabna", "পাবনা", "ishwardi", "ঈশ্বরদী", "chatmohar"],
-  },
-  {
-    name: "Khulna",
-    aliases: ["khulna", "খুলনা", "satkhira", "সাতক্ষীরা", "bagerhat", "বাগেরহাট", "daulatpur", "khalishpur", "dumuria"],
-  },
-  {
-    name: "Jashore",
-    aliases: ["jashore", "jessore", "যশোর", "benapole", "বেনাপোল", "noapara", "keshabpur"],
-  },
-  {
-    name: "Kushtia",
-    aliases: ["kushtia", "কুষ্টিয়া", "poradah", "kumarkhali"],
-  },
-  {
-    name: "Barishal",
-    aliases: [
-      "barishal", "barisal", "বরিশাল", "bhola", "ভোলা", "patuakhali", "পটুয়াখালী",
-      "pirojpur", "পিরোজপুর", "jhalokathi", "ঝালকাঠি", "barguna", "বরগুনা", "kuakata"
-    ],
-  },
-  {
-    name: "Rangpur",
-    aliases: [
-      "rangpur", "রংপুর", "dinajpur", "দিনাজপুর", "kurigram", "কুড়িগ্রাম",
-      "gaibandha", "গাইবান্ধা", "lalmonirhat", "লালমনিরহাট", "nilphamari",
-      "নীলফামারী", "panchagarh", "পঞ্চগড়", "thakurgaon", "ঠাকুরগাঁও", "saidpur"
-    ],
-  },
-  {
-    name: "Mymensingh",
-    aliases: ["mymensingh", "ময়মনসিংহ", "jamalpur", "জামালপুর", "netrokona", "নেত্রকোণা", "sherpur", "শেরপুর", "muktagacha", "bhaluka"],
-  },
-  {
-    name: "Cumilla",
-    aliases: ["cumilla", "comilla", "কুমিল্লা", "kandirpar", "daudkandi", "laksham"],
-  },
-  {
-    name: "Chandpur",
-    aliases: [
-      "chandpur", "চাঁদপুর", "kachua", "কচুয়া", "কচুয়া", "kochua", "faridganj",
-      "ফরিদগঞ্জ", "matlab", "মতলব", "hajiganj", "হাজীগঞ্জ", "shahrasti", "শাহরাস্তি",
-      "haimchar", "হাইমচর", "hizla", "chairmanghat"
-    ],
-  },
-  {
-    name: "Feni",
-    aliases: ["feni", "ফেনী", "parshuram", "daganbhuiyan"],
-  },
-  {
-    name: "Noakhali",
-    aliases: ["noakhali", "নোয়াখালী", "maijdee", "begumganj", "chowmuhani"],
-  },
-  {
-    name: "Brahmanbaria",
-    aliases: ["brahmanbaria", "ব্রাহ্মণবাড়িয়া", "akhaura", "ashuganj", "kasba"],
-  },
-  {
-    name: "Faridpur",
-    aliases: ["faridpur", "ফরিদপুর", "boalmari", "bhanga"],
-  },
-  {
-    name: "Gopalganj",
-    aliases: ["gopalganj", "গোপালগঞ্জ", "tungipara", "kotalipara", "muksudpur"],
-  },
-  {
-    name: "Madaripur",
-    aliases: ["madaripur", "মাদারীপুর", "shibchar", "kalkini"],
-  },
-  {
-    name: "Shariatpur",
-    aliases: ["shariatpur", "শরীয়তপুর", "zajira", "naria"],
-  },
-  {
-    name: "Rajbari",
-    aliases: ["rajbari", "রাজবাড়ী", "pangsha", "goalanda"],
-  },
-  {
-    name: "Tangail",
-    aliases: ["tangail", "টাঙ্গাইল", "elenga", "madhupur", "ghatail", "mirzapur"],
+    division: "Dhaka",
+    names: ["narayanganj", "narayangonj", "নারায়ণগঞ্জ", "নারায়নগঞ্জ"],
+    localities: ["fatullah", "ফতুল্লা", "rupganj", "রূপগঞ্জ", "sonargaon", "সোনারগাঁও", "siddhirganj", "সিদ্ধিরগঞ্জ", "araihazar", "আড়াইহাজার"],
   },
   {
     name: "Narsingdi",
-    aliases: ["narsingdi", "নরসিংদী", "madhabdi", "shibpur", "palash"],
+    division: "Dhaka",
+    names: ["narsingdi", "narshingdi", "নরসিংদী"],
+    localities: ["madhabdi", "মাধবদী", "monohardi", "raipura"],
   },
   {
     name: "Munshiganj",
-    aliases: ["munshiganj", "মুন্সীগঞ্জ", "bikrampur", "bickrampur", "mirkadim", "srinagar munshiganj"],
+    division: "Dhaka",
+    names: ["munshiganj", "munshigonj", "মুন্সীগঞ্জ", "মুন্সিগঞ্জ"],
+    localities: ["bikrampur", "bickrampur", "mirkadim", "louhajang", "lohajang", "sirajdikhan", "gazaria"],
   },
   {
     name: "Manikganj",
-    aliases: ["manikganj", "মানিকগঞ্জ", "singair", "saturia"],
+    division: "Dhaka",
+    names: ["manikganj", "manikgonj", "মানিকগঞ্জ"],
+    localities: ["singair", "saturia", "shibalaya"],
+  },
+  {
+    name: "Tangail",
+    division: "Dhaka",
+    names: ["tangail", "টাঙ্গাইল"],
+    localities: ["elenga", "madhupur", "ghatail", "mirzapur", "bhuapur", "sakhipur"],
   },
   {
     name: "Kishoreganj",
-    aliases: ["kishoreganj", "কিশোরগঞ্জ", "bhairab", "ভৈরব", "bajitpur"],
+    division: "Dhaka",
+    names: ["kishoreganj", "kishorganj", "kishoregonj", "kishorgonj", "কিশোরগঞ্জ"],
+    localities: ["bhairab", "ভৈরব", "bajitpur", "katiadi"],
   },
   {
-    name: "Jhenaidah",
-    aliases: ["jhenaidah", "ঝিনাইদহ", "kaliganj jhenaidah", "kotchandpur"],
+    name: "Faridpur",
+    division: "Dhaka",
+    names: ["faridpur", "ফরিদপুর"],
+    localities: ["boalmari", "madhukhali"],
   },
   {
-    name: "Magura",
-    aliases: ["magura", "মাগুরা", "sreepur magura"],
+    name: "Gopalganj",
+    division: "Dhaka",
+    names: ["gopalganj", "gopalgonj", "গোপালগঞ্জ"],
+    localities: ["tungipara", "kotalipara", "muksudpur"],
   },
   {
-    name: "Narail",
-    aliases: ["narail", "নড়াইল", "lohagagara"],
+    name: "Madaripur",
+    division: "Dhaka",
+    names: ["madaripur", "মাদারীপুর"],
+    localities: ["shibchar", "শিবচর", "kalkini"],
   },
   {
-    name: "Chuadanga",
-    aliases: ["chuadanga", "চুয়াডাঙ্গা", "darsana"],
+    name: "Shariatpur",
+    division: "Dhaka",
+    names: ["shariatpur", "শরীয়তপুর", "শরিয়তপুর"],
+    localities: ["zajira", "jajira", "naria"],
   },
   {
-    name: "Meherpur",
-    aliases: ["meherpur", "মেহেরপুর", "gangni"],
+    name: "Rajbari",
+    division: "Dhaka",
+    names: ["rajbari", "রাজবাড়ী", "রাজবাড়ি"],
+    localities: ["pangsha", "goalanda", "goalando"],
+  },
+  {
+    name: "Chattogram",
+    division: "Chattogram",
+    names: ["chittagong", "chattogram", "chattagram", "চট্টগ্রাম", "ctg"],
+    localities: ["agrabad", "আগ্রাবাদ", "halishahar", "হালিশহর", "panchlaish", "chandgaon", "khulshi", "sitakunda", "mirsharai", "hathazari", "হাটহাজারী", "raozan", "patiya", "পটিয়া", "rangunia", "satkania", "lohagara", "sandwip", "boalkhali"],
+  },
+  {
+    name: "Cox's Bazar",
+    division: "Chattogram",
+    names: ["cox's bazar", "coxs bazar", "cox bazar", "cox's bazaar", "coxsbazar", "কক্সবাজার"],
+    localities: ["teknaf", "টেকনাফ", "ukhiya", "uttar ukhia", "chakaria", "চকরিয়া", "kutubdia", "maheshkhali", "inani", "patuartek"],
+  },
+  {
+    name: "Rangamati",
+    division: "Chattogram",
+    names: ["rangamati", "রাঙ্গামাটি", "রাঙামাটি"],
+    localities: ["kaptai"],
+  },
+  {
+    name: "Bandarban",
+    division: "Chattogram",
+    names: ["bandarban", "বান্দরবান"],
+    localities: ["thanchi"],
+  },
+  {
+    name: "Khagrachhari",
+    division: "Chattogram",
+    names: ["khagrachhari", "khagrachari", "খাগড়াছড়ি"],
+    localities: ["dighinala", "ramgarh"],
+  },
+  {
+    name: "Cumilla",
+    division: "Chattogram",
+    names: ["cumilla", "comilla", "কুমিল্লা"],
+    localities: ["kandirpar", "kandipar", "কান্দিরপাড়", "daudkandi", "দাউদকান্দি", "laksham", "লাকসাম", "chandina", "debidwar", "muradnagar", "chauddagram", "burichang"],
+  },
+  {
+    name: "Chandpur",
+    division: "Chattogram",
+    names: ["chandpur", "চাঁদপুর"],
+    localities: ["kachua", "কচুয়া", "kochua", "faridganj", "ফরিদগঞ্জ", "matlab", "মতলব", "hajiganj", "হাজীগঞ্জ", "shahrasti", "শাহরাস্তি", "haimchar", "হাইমচর"],
+  },
+  {
+    name: "Feni",
+    division: "Chattogram",
+    names: ["feni", "ফেনী"],
+    localities: ["parshuram", "daganbhuiyan", "dagonbhuiyan", "দাগনভূঞা", "chhagalnaiya", "sonagazi", "fulgazi"],
+  },
+  {
+    name: "Noakhali",
+    division: "Chattogram",
+    names: ["noakhali", "নোয়াখালী"],
+    localities: ["maijdee", "maijdi", "মাইজদী", "begumganj", "chowmuhani", "sonaimuri", "সোনাইমুড়ী", "চৌমুহনী", "hatiya", "senbagh"],
+  },
+  {
+    name: "Lakshmipur",
+    division: "Chattogram",
+    names: ["lakshmipur", "laxmipur", "laxshmipur", "lakhsmipur", "lokkhipur", "laksmipur", "লক্ষ্মীপুর", "লক্ষীপুর"],
+    localities: ["ramganj", "ramgonj", "রামগঞ্জ", "ramgati"],
+  },
+  {
+    name: "Brahmanbaria",
+    division: "Chattogram",
+    names: ["brahmanbaria", "brahmonbaria", "b.baria", "b baria", "bbaria", "ব্রাহ্মণবাড়িয়া", "ব্রাহ্মনবাড়িয়া"],
+    localities: ["akhaura", "আখাউড়া", "ashuganj", "nasirnagar", "nabinagar", "sarail", "bancharampur"],
+  },
+  {
+    name: "Sylhet",
+    division: "Sylhet",
+    names: ["sylhet", "সিলেট"],
+    localities: ["beanibazar", "golapganj", "jaflong", "জাফলং", "zindabazar", "gowainghat", "osmani nagar", "bishwanath"],
+  },
+  {
+    name: "Moulvibazar",
+    division: "Sylhet",
+    names: ["moulvibazar", "moulovibazar", "maulvibazar", "moulavibazar", "মৌলভীবাজার"],
+    localities: ["sreemangal", "srimangal", "শ্রীমঙ্গল", "kulaura", "barlekha", "rajnagar"],
+  },
+  {
+    name: "Habiganj",
+    division: "Sylhet",
+    names: ["habiganj", "hobiganj", "hobigonj", "habigonj", "হবিগঞ্জ"],
+    localities: ["shaistaganj", "madhabpur", "chunarughat", "nabiganj"],
+  },
+  {
+    name: "Sunamganj",
+    division: "Sylhet",
+    names: ["sunamganj", "sunamgonj", "সুনামগঞ্জ"],
+    localities: ["chhatak", "jagannathpur"],
+  },
+  {
+    name: "Rajshahi",
+    division: "Rajshahi",
+    names: ["rajshahi", "রাজশাহী"],
+    localities: ["puthia", "godagari", "charghat"],
+  },
+  {
+    name: "Natore",
+    division: "Rajshahi",
+    names: ["natore", "নাটোর"],
+    localities: ["baraigram", "singra", "lalpur"],
+  },
+  {
+    name: "Naogaon",
+    division: "Rajshahi",
+    names: ["naogaon", "নওগাঁ"],
+    localities: ["patnitala", "mohadevpur"],
+  },
+  {
+    name: "Chapainawabganj",
+    division: "Rajshahi",
+    names: ["chapainawabganj", "chapai nawabganj", "chapai nawabgonj", "chapainawabgonj", "chapai", "চাঁপাইনবাবগঞ্জ", "চাপাইনবাবগঞ্জ"],
+    localities: ["gomastapur", "nachole"],
+  },
+  {
+    name: "Bogura",
+    division: "Rajshahi",
+    names: ["bogra", "bogura", "বগুড়া"],
+    localities: ["dupchanchia", "sariakandi"],
   },
   {
     name: "Joypurhat",
-    aliases: ["joypurhat", "জয়পুরহাট", "panchbibi"],
+    division: "Rajshahi",
+    names: ["joypurhat", "jaipurhat", "জয়পুরহাট"],
+    localities: ["panchbibi", "akkelpur"],
+  },
+  {
+    name: "Sirajganj",
+    division: "Rajshahi",
+    names: ["sirajganj", "sirajgonj", "সিরাজগঞ্জ"],
+    localities: ["shahzadpur", "belkuchi", "ullapara"],
+  },
+  {
+    name: "Pabna",
+    division: "Rajshahi",
+    names: ["pabna", "পাবনা"],
+    localities: ["ishwardi", "ishurdi", "ঈশ্বরদী", "chatmohar"],
+  },
+  {
+    name: "Khulna",
+    division: "Khulna",
+    names: ["khulna", "খুলনা"],
+    localities: ["khalishpur", "খালিশপুর", "dumuria", "rupsha", "রূপসা", "paikgachha"],
+  },
+  {
+    name: "Jashore",
+    division: "Khulna",
+    names: ["jashore", "jessore", "যশোর"],
+    localities: ["benapole", "বেনাপোল", "noapara", "keshabpur", "jhikargacha"],
+  },
+  {
+    name: "Satkhira",
+    division: "Khulna",
+    names: ["satkhira", "সাতক্ষীরা"],
+    localities: ["kalaroa", "shyamnagar"],
+  },
+  {
+    name: "Bagerhat",
+    division: "Khulna",
+    names: ["bagerhat", "বাগেরহাট"],
+    localities: ["mongla", "মোংলা", "morrelganj"],
+  },
+  {
+    name: "Kushtia",
+    division: "Khulna",
+    names: ["kushtia", "কুষ্টিয়া"],
+    localities: ["poradah", "kumarkhali", "bheramara"],
+  },
+  {
+    name: "Jhenaidah",
+    division: "Khulna",
+    names: ["jhenaidah", "jhenidah", "jhinaidah", "ঝিনাইদহ"],
+    localities: ["kotchandpur", "shailkupa"],
+  },
+  {
+    name: "Magura",
+    division: "Khulna",
+    names: ["magura", "মাগুরা"],
+    localities: [],
+  },
+  {
+    name: "Narail",
+    division: "Khulna",
+    names: ["narail", "নড়াইল"],
+    localities: [],
+  },
+  {
+    name: "Chuadanga",
+    division: "Khulna",
+    names: ["chuadanga", "চুয়াডাঙ্গা"],
+    localities: ["darsana", "darshana", "alamdanga"],
+  },
+  {
+    name: "Meherpur",
+    division: "Khulna",
+    names: ["meherpur", "মেহেরপুর"],
+    localities: ["gangni", "mujibnagar"],
+  },
+  {
+    name: "Barishal",
+    division: "Barishal",
+    names: ["barishal", "barisal", "borishal", "বরিশাল"],
+    localities: ["gournadi", "bakerganj", "hizla", "mehendiganj"],
+  },
+  {
+    name: "Bhola",
+    division: "Barishal",
+    names: ["bhola", "ভোলা"],
+    localities: ["charfasson", "char fasson", "lalmohan", "borhanuddin"],
+  },
+  {
+    name: "Patuakhali",
+    division: "Barishal",
+    names: ["patuakhali", "পটুয়াখালী"],
+    localities: ["kuakata", "কুয়াকাটা", "kalapara", "galachipa", "bauphal"],
+  },
+  {
+    name: "Pirojpur",
+    division: "Barishal",
+    names: ["pirojpur", "পিরোজপুর"],
+    localities: ["mathbaria", "nesarabad", "swarupkathi"],
+  },
+  {
+    name: "Jhalokathi",
+    division: "Barishal",
+    names: ["jhalokathi", "jhalakathi", "jhalokati", "jhalakati", "ঝালকাঠি"],
+    localities: ["nalchity", "rajapur jhalokathi"],
+  },
+  {
+    name: "Barguna",
+    division: "Barishal",
+    names: ["barguna", "borguna", "বরগুনা"],
+    localities: ["amtali", "patharghata"],
+  },
+  {
+    name: "Rangpur",
+    division: "Rangpur",
+    names: ["rangpur", "রংপুর"],
+    localities: ["pirganj rangpur", "badarganj", "mithapukur"],
+  },
+  {
+    name: "Dinajpur",
+    division: "Rangpur",
+    names: ["dinajpur", "দিনাজপুর"],
+    localities: ["birampur", "phulbari dinajpur", "parbatipur", "hakimpur"],
+  },
+  {
+    name: "Kurigram",
+    division: "Rangpur",
+    names: ["kurigram", "কুড়িগ্রাম"],
+    localities: ["ulipur", "chilmari", "nageshwari"],
+  },
+  {
+    name: "Gaibandha",
+    division: "Rangpur",
+    names: ["gaibandha", "গাইবান্ধা"],
+    localities: ["gobindaganj", "gobindogonj", "palashbari", "sundarganj"],
+  },
+  {
+    name: "Lalmonirhat",
+    division: "Rangpur",
+    names: ["lalmonirhat", "লালমনিরহাট"],
+    localities: ["patgram", "hatibandha"],
+  },
+  {
+    name: "Nilphamari",
+    division: "Rangpur",
+    names: ["nilphamari", "nilfamari", "নীলফামারী"],
+    localities: ["saidpur", "syedpur", "সৈয়দপুর", "jaldhaka"],
+  },
+  {
+    name: "Panchagarh",
+    division: "Rangpur",
+    names: ["panchagarh", "panchagar", "ponchogor", "পঞ্চগড়"],
+    localities: ["tetulia"],
+  },
+  {
+    name: "Thakurgaon",
+    division: "Rangpur",
+    names: ["thakurgaon", "ঠাকুরগাঁও"],
+    localities: ["baliadangi"],
+  },
+  {
+    name: "Mymensingh",
+    division: "Mymensingh",
+    names: ["mymensingh", "mymensing", "mymenshing", "moymonsingh", "ময়মনসিংহ"],
+    localities: ["muktagacha", "bhaluka", "ভালুকা", "trishal", "gafargaon", "phulpur"],
+  },
+  {
+    name: "Jamalpur",
+    division: "Mymensingh",
+    names: ["jamalpur", "জামালপুর"],
+    localities: ["sarishabari", "melandaha"],
+  },
+  {
+    name: "Netrokona",
+    division: "Mymensingh",
+    names: ["netrokona", "netrakona", "নেত্রকোণা", "নেত্রকোনা"],
+    localities: ["kendua", "কেন্দুয়া", "mohanganj", "durgapur netrokona"],
+  },
+  {
+    name: "Sherpur",
+    division: "Mymensingh",
+    names: ["sherpur", "শেরপুর"],
+    localities: ["nalitabari", "jhenaigati"],
   },
 ];
 
-/**
- * Automatically extracts the best matching Bangladesh district from address/location text.
- * Strips division names (e.g. "Chattogram Division") so genuine district names are not overridden.
- * Allows custom fallback (defaults to "Dhaka" or null when specified).
- */
-export function extractDistrictFromText(
-  text?: string | null,
-  fallback: string | null = "Dhaka"
-): string | null {
-  if (!text) return fallback;
+/** Lowercase and unify the two Unicode encodings of Bangla letters such as "য়". */
+export function normalizePlaceText(text: string): string {
+  return text.normalize("NFC").toLowerCase().replace(/[\u2018\u2019\u02bc`´]/g, "'");
+}
 
-  // 1. Strip administrative division names first (e.g. "Chattogram Division", "ঢাকা বিভাগ")
-  const cleaned = text
-    .replace(/\b[a-zA-Z]+\s+division\b/gi, " ")
-    .replace(/\S+\s*বিভাগ/g, " ")
-    .toLowerCase();
+function buildMatcher(words: string[]): RegExp | null {
+  if (words.length === 0) return null;
+  const alternatives = words.map((w) => {
+    const escaped = normalizePlaceText(w).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    // Bangla place names take suffixes ("ঢাকায়", "যশোরের"), Latin ones must end the word.
+    return /[\u0980-\u09ff]/.test(w) ? escaped : `${escaped}(?![\\p{L}\\p{M}])`;
+  });
+  return new RegExp(`(?<![\\p{L}\\p{M}])(?:${alternatives.join("|")})`, "gu");
+}
 
-  // 2. Check non-Dhaka districts first to avoid false-matching generic "Dhaka" strings
-  for (const district of BANGLADESH_DISTRICTS) {
-    if (district.name === "Dhaka") continue;
-    for (const alias of district.aliases) {
-      if (cleaned.includes(alias.toLowerCase())) {
-        return district.name;
+const MATCHERS = BANGLADESH_DISTRICTS.map((district) => ({
+  district,
+  names: buildMatcher(district.names),
+  localities: buildMatcher(district.localities),
+}));
+
+const ROAD_AFTER = /^[\s-]*(?:road|rd|highway|hwy|expressway|bypass|রোড|সড়ক|মহাসড়ক)(?![\p{L}\p{M}])/u;
+
+interface Hit {
+  district: DistrictDefinition;
+  index: number;
+}
+
+function findHits(text: string, kind: "names" | "localities"): Hit[] {
+  const hits: Hit[] = [];
+  for (const matcher of MATCHERS) {
+    for (const match of kind === "names" ? text.matchAll(matcher.names!) : matcher.localities ? text.matchAll(matcher.localities) : []) {
+      // "Comilla Road, Dhaka" is in Dhaka, not in Cumilla.
+      if (kind === "names" && ROAD_AFTER.test(text.slice(match.index + match[0].length))) continue;
+      hits.push({ district: matcher.district, index: match.index });
+    }
+  }
+  return hits.sort((a, b) => a.index - b.index);
+}
+
+export function editDistance(a: string, b: string): number {
+  let previous = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const current = [i];
+    for (let j = 1; j <= b.length; j++) {
+      current[j] = Math.min(
+        previous[j] + 1,
+        current[j - 1] + 1,
+        previous[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)
+      );
+    }
+    previous = current;
+  }
+  return previous[b.length];
+}
+
+/** Last resort for misspelled district names such as "Narsingdhi" or "Chittagonj". */
+function findMisspelledDistrict(text: string): string | null {
+  const tokens = text.match(/[a-z]{6,}/g) || [];
+  for (const token of tokens.reverse()) {
+    for (const district of BANGLADESH_DISTRICTS) {
+      for (const name of district.names) {
+        if (!/^[a-z]{6,}$/.test(name) || name[0] !== token[0]) continue;
+        if (editDistance(token, name) <= (name.length > 8 ? 2 : 1)) return district.name;
       }
     }
   }
+  return null;
+}
 
-  // 3. Check Dhaka aliases
-  const dhaka = BANGLADESH_DISTRICTS.find((d) => d.name === "Dhaka");
-  if (dhaka?.aliases.some((alias) => cleaned.includes(alias.toLowerCase()))) {
-    return "Dhaka";
+/**
+ * Finds the district an address belongs to, or `fallback` (null by default) when the text does
+ * not say. Never guesses: an unknown district must stay unknown instead of becoming "Dhaka".
+ *
+ * Addresses end with the district, so the last one mentioned wins. Divisions share their name
+ * with their main district ("Feni, Chittagong"), so a more specific district beats those.
+ */
+export function extractDistrictFromText(
+  text?: string | null,
+  fallback: string | null = null
+): string | null {
+  if (!text) return fallback;
+
+  const cleaned = normalizePlaceText(text)
+    .replace(/[a-z]+\s+division(?![a-z])/g, " ")
+    .replace(/\S+\s*বিভাগ/g, " ")
+    // "Dhaka - Chittagong Highway" names a road, not a place
+    .replace(/[\p{L}\p{M}]+\s*[-–]\s*[\p{L}\p{M}]+\s+(?:road|rd|highway|hwy|expressway|bypass)(?![a-z])/gu, " ");
+
+  const named = findHits(cleaned, "names");
+  const specific = named.filter((h) => h.district.name !== h.district.division);
+  if (specific.length > 0) return specific[specific.length - 1].district.name;
+
+  const localities = findHits(cleaned, "localities");
+  if (named.length > 0) {
+    const main = named[named.length - 1].district;
+    // "Tongi, Dhaka" means Gazipur, unless the address also names a place in Dhaka itself.
+    const ownLocality = localities.some((h) => h.district === main);
+    const sibling = localities.filter((h) => h.district.division === main.division).pop();
+    return !ownLocality && sibling ? sibling.district.name : main.name;
   }
+  if (localities.length > 0) return localities[localities.length - 1].district.name;
 
-  return fallback;
+  return findMisspelledDistrict(cleaned) || fallback;
 }
 
 export const DISTRICT_COORDINATES: Record<string, { lat: number; lng: number }> = {

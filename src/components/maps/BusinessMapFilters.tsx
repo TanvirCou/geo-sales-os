@@ -17,7 +17,8 @@ export interface UnifiedMapPoint {
   isClient: boolean;
   isArchived?: boolean;
   orderCount: number;
-  markerColor: "green" | "red" | "gray";
+  pendingOrderCount?: number;
+  markerColor: "green" | "yellow" | "red" | "gray";
   externalPlaceId?: string;
 }
 
@@ -26,7 +27,7 @@ export interface MapFiltersState {
   category: string;
   district: string;
   area: string;
-  orderColor: "ALL" | "GREEN" | "RED" | "GRAY";
+  orderColor: "ALL" | "GREEN" | "YELLOW" | "RED" | "GRAY";
 }
 
 interface FilterProps {
@@ -40,6 +41,7 @@ interface FilterProps {
     located: number;
     unlocated: number;
     green: number;
+    yellow: number;
     red: number;
   };
   candidateBusinesses?: UnifiedMapPoint[];
@@ -133,6 +135,7 @@ function BusinessMapFilters({
           longitude: p.longitude,
           isClient: p.isClient,
           orderCount: p.orderCount ?? (p.isClient ? 1 : 0),
+          pendingOrderCount: p.pendingOrderCount,
           markerColor: p.markerColor,
           externalPlaceId: p.id,
         }));
@@ -164,6 +167,7 @@ function BusinessMapFilters({
     // 2. Filter live results according to active orderColor / category / district
     const filteredLive = liveResults.filter((pt) => {
       if (filters.orderColor === "GREEN" && pt.markerColor !== "green") return false;
+      if (filters.orderColor === "YELLOW" && pt.markerColor !== "yellow") return false;
       if (filters.orderColor === "GRAY" && pt.markerColor !== "gray") return false;
       if (filters.orderColor === "RED" && pt.markerColor !== "red") return false;
       if (
@@ -267,6 +271,7 @@ function BusinessMapFilters({
                 <span className="flex items-center gap-1.5">
                   Suggestions ({suggestions.length})
                   {filters.orderColor === "GREEN" && " • 🟢 Clients Only"}
+                  {filters.orderColor === "YELLOW" && " • 🟡 Pending Only"}
                   {filters.orderColor === "RED" && " • 🔴 Leads Only"}
                   {isSearchingLive && (
                     <span className="flex items-center gap-1 text-blue-600 dark:text-blue-400 font-normal ml-1">
@@ -293,7 +298,6 @@ function BusinessMapFilters({
                 </div>
               ) : (
                 suggestions.map((pt) => {
-                  const isGreen = pt.markerColor === "green";
                   return (
                     <button
                       key={pt.id}
@@ -306,6 +310,8 @@ function BusinessMapFilters({
                           className={`w-2.5 h-2.5 rounded-full mt-1.5 shrink-0 ${
                             pt.markerColor === "green"
                               ? "bg-emerald-500 shadow-sm shadow-emerald-500/50"
+                              : pt.markerColor === "yellow"
+                              ? "bg-yellow-400 shadow-sm shadow-yellow-400/50"
                               : pt.markerColor === "gray" || pt.isArchived
                               ? "bg-slate-400 shadow-sm shadow-slate-400/50"
                               : "bg-rose-500 shadow-sm shadow-rose-500/50"
@@ -328,6 +334,10 @@ function BusinessMapFilters({
                         {pt.markerColor === "green" ? (
                           <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/20">
                             {pt.orderCount} Order{pt.orderCount !== 1 ? "s" : ""}
+                          </span>
+                        ) : pt.markerColor === "yellow" ? (
+                          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-yellow-50 dark:bg-yellow-500/10 text-yellow-700 dark:text-yellow-400 border border-yellow-300 dark:border-yellow-500/20">
+                            {pt.pendingOrderCount} Pending
                           </span>
                         ) : pt.markerColor === "gray" || pt.isArchived ? (
                           <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
@@ -383,6 +393,7 @@ function BusinessMapFilters({
         >
           <option value="ALL">All Markers</option>
           <option value="GREEN">🟢 Clients</option>
+          <option value="YELLOW">🟡 Pending Orders</option>
           <option value="GRAY">📁 Archived</option>
           <option value="RED">🔴 Leads</option>
         </select>
@@ -405,6 +416,11 @@ function BusinessMapFilters({
         <span className="text-emerald-700 dark:text-emerald-400 font-medium flex items-center gap-1">
           <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block" />
           {stats.green} Clients
+        </span>
+
+        <span className="text-yellow-700 dark:text-yellow-400 font-medium flex items-center gap-1">
+          <span className="w-2 h-2 rounded-full bg-yellow-400 inline-block" />
+          {stats.yellow} Pending
         </span>
 
         <span className="text-rose-700 dark:text-rose-400 font-medium flex items-center gap-1">

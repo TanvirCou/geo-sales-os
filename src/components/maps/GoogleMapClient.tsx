@@ -31,6 +31,12 @@ interface GoogleMapProps {
   canAddBusiness?: boolean;
 }
 
+function clientMarkerTitle(pt: UnifiedMapPoint) {
+  return pt.markerColor === "yellow"
+    ? `${pt.name} (🟡 ${pt.pendingOrderCount} Pending - ${pt.orderCount} Orders)`
+    : `${pt.name} (🟢 Ordered - ${pt.orderCount} Orders)`;
+}
+
 export { type UnifiedMapPoint } from "./BusinessMapFilters";
 
 function buildGoogleInfoWindowHtml(
@@ -39,7 +45,8 @@ function buildGoogleInfoWindowHtml(
   routeBtnId: string,
   viewBtnId: string
 ) {
-  const isGreen = pt.markerColor === "green";
+  const isYellow = pt.markerColor === "yellow";
+  const isGreen = pt.markerColor === "green" || isYellow; // any active client
   const isGray = pt.markerColor === "gray" || pt.isArchived;
   return `
     <div class="map-popup-inner" style="position:relative;">
@@ -56,7 +63,11 @@ function buildGoogleInfoWindowHtml(
         ${pt.category} • ${pt.address}
       </div>
       ${
-        isGreen
+        isYellow
+          ? `<div class="map-popup-badge-yellow" style="margin-bottom:8px;">
+              🟡 ${pt.pendingOrderCount} Pending of ${pt.orderCount} Order${pt.orderCount > 1 ? "s" : ""}
+            </div>`
+          : isGreen
           ? `<div class="map-popup-badge" style="margin-bottom:8px;">
               🟢 Ordered Client (${pt.orderCount} Order${pt.orderCount > 1 ? "s" : ""})
             </div>`
@@ -265,14 +276,15 @@ export default function GoogleMapClient({
           name: b.name,
           category: b.category || "Hospitality",
           area: b.area || "Dhaka",
-          district: b.district || "Dhaka",
+          district: b.district || "",
           address: b.address || "Address on record",
           phoneRaw: b.phoneRaw,
           latitude: Number(b.latitude),
           longitude: Number(b.longitude),
           isClient: true,
           orderCount: b.orderCount || 0,
-          markerColor: "green" as const, // In DB -> Green Client!
+          pendingOrderCount: b.pendingOrderCount,
+          markerColor: b.markerColor, // Yellow while an order is pending, otherwise green
         };
       });
     return [...base, ...convertedClients];
@@ -307,6 +319,7 @@ export default function GoogleMapClient({
     return combined.filter((pt) => {
       // Order color filter
       if (filters.orderColor === "GREEN" && pt.markerColor !== "green") return false;
+      if (filters.orderColor === "YELLOW" && pt.markerColor !== "yellow") return false;
       if (filters.orderColor === "GRAY" && pt.markerColor !== "gray") return false;
       if (filters.orderColor === "RED" && pt.markerColor !== "red") return false;
 
@@ -333,6 +346,7 @@ export default function GoogleMapClient({
   const displayedPoints = candidatePoints;
 
   const greenCount = displayedPoints.filter((p) => p.markerColor === "green").length;
+  const yellowCount = displayedPoints.filter((p) => p.markerColor === "yellow").length;
   const grayCount = displayedPoints.filter((p) => p.markerColor === "gray").length;
   const redCount = displayedPoints.filter((p) => p.markerColor === "red").length;
   const unlocatedClients = initialBusinesses.filter((b) => b.latitude == null || b.longitude == null);
@@ -807,13 +821,16 @@ export default function GoogleMapClient({
 
 
   // Helper: Create custom Google Map pin icon (cached by markerColor + icon emoji)
-  const getMarkerIcon = useCallback((markerColor: "green" | "red" | "gray", category: string) => {
+  const getMarkerIcon = useCallback((markerColor: UnifiedMapPoint["markerColor"], category: string) => {
     if (!window.google) return undefined;
 
-    const isGreen = markerColor === "green";
+    const isYellow = markerColor === "yellow";
+    const isGreen = markerColor === "green" || isYellow; // any active client
     const isGray = markerColor === "gray";
     const catLower = category.toLowerCase();
-    const icon = isGreen
+    const icon = isYellow
+      ? "⏳"
+      : isGreen
       ? "✓"
       : isGray
       ? "📁"
@@ -830,7 +847,7 @@ export default function GoogleMapClient({
       return iconCacheRef.current.get(cacheKey);
     }
 
-    const color = isGreen ? "#10b981" : isGray ? "#64748b" : "#ef4444";
+    const color = isYellow ? "#facc15" : isGreen ? "#10b981" : isGray ? "#64748b" : "#ef4444";
     const size = isGreen ? 28 : 26;
     const radius = isGreen ? 12 : 11;
 
@@ -1064,11 +1081,11 @@ export default function GoogleMapClient({
     clientPoints.forEach((pt) => {
       const existing = markersMapRef.current.get(pt.id);
       if (!existing) {
-        const iconConfig = getMarkerIcon("green", pt.category);
+        const iconConfig = getMarkerIcon(pt.markerColor, pt.category);
         const marker = new window.google.maps.Marker({
           position: { lat: pt.latitude, lng: pt.longitude },
           map,
-          title: `${pt.name} (🟢 Ordered - ${pt.orderCount} Orders)`,
+          title: clientMarkerTitle(pt),
           icon: iconConfig,
           zIndex: 100, // Client markers always stay on top of prospect pins
         });
@@ -1076,13 +1093,16 @@ export default function GoogleMapClient({
 
         marker.addListener("click", (e: any) => {
           e?.stop?.();
-          openPointInfoWindow(pt, marker, true);
+          // Read the current point: its orders may have changed since the pin was drawn
+          openPointInfoWindow(markersMapRef.current.get(pt.id)?.point ?? pt, marker, true);
         });
 
         clientMarkersRef.current.push(marker);
         markersMapRef.current.set(pt.id, { marker, point: pt });
       } else {
         (existing.marker as any).__pointId = pt.id;
+        existing.marker.setIcon(getMarkerIcon(pt.markerColor, pt.category));
+        existing.marker.setTitle(clientMarkerTitle(pt));
         existing.point = pt;
         if (!existing.marker.getMap()) {
           existing.marker.setMap(map);
@@ -1153,6 +1173,7 @@ export default function GoogleMapClient({
 
       // Order color filter
       if (filters.orderColor === "GREEN" && pt.markerColor !== "green") isVisible = false;
+      if (filters.orderColor === "YELLOW" && pt.markerColor !== "yellow") isVisible = false;
       if (filters.orderColor === "GRAY" && pt.markerColor !== "gray") isVisible = false;
       if (filters.orderColor === "RED" && pt.markerColor !== "red") isVisible = false;
 
@@ -1229,6 +1250,10 @@ export default function GoogleMapClient({
           next.orderColor = "ALL";
           changed = true;
         }
+        if (prev.orderColor === "YELLOW" && pt.markerColor !== "yellow") {
+          next.orderColor = "ALL";
+          changed = true;
+        }
         if (prev.orderColor === "GRAY" && pt.markerColor !== "gray") {
           next.orderColor = "ALL";
           changed = true;
@@ -1266,13 +1291,13 @@ export default function GoogleMapClient({
           position: { lat: pt.latitude, lng: pt.longitude },
           map,
           title:
-            pt.markerColor === "green"
-              ? `${pt.name} (🟢 Ordered - ${pt.orderCount} Orders)`
+            pt.markerColor === "green" || pt.markerColor === "yellow"
+              ? clientMarkerTitle(pt)
               : pt.markerColor === "gray"
               ? `${pt.name} (📁 Archived - ${pt.orderCount} Past Orders)`
               : `${pt.name} (🔴 0 Orders - Hospitality Lead)`,
           icon: iconConfig,
-          zIndex: pt.markerColor === "green" ? 100 : pt.markerColor === "gray" ? 50 : 10,
+          zIndex: pt.isClient ? 100 : pt.markerColor === "gray" ? 50 : 10,
         });
         (newMarker as any).__pointId = pt.id;
 
@@ -1376,6 +1401,7 @@ export default function GoogleMapClient({
           located: displayedPoints.length,
           unlocated: unlocatedClients.length,
           green: greenCount,
+          yellow: yellowCount,
           red: redCount,
         }}
       />
@@ -1463,6 +1489,11 @@ export default function GoogleMapClient({
               <span className="flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400">
                 <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block shadow-[0_0_6px_rgba(16,185,129,0.8)]" />
                 Clients ({greenCount})
+              </span>
+              <span className="text-slate-300 dark:text-slate-700">|</span>
+              <span className="flex items-center gap-1.5 text-yellow-700 dark:text-yellow-400">
+                <span className="w-2.5 h-2.5 rounded-full bg-yellow-400 inline-block shadow-[0_0_6px_rgba(250,204,21,0.9)]" />
+                Pending ({yellowCount})
               </span>
               <span className="text-slate-300 dark:text-slate-700">|</span>
               <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-400">
@@ -1579,6 +1610,8 @@ export default function GoogleMapClient({
                       className={`w-2.5 h-2.5 rounded-full shrink-0 ${
                         selectedPoint.markerColor === "green"
                           ? "bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.7)]"
+                          : selectedPoint.markerColor === "yellow"
+                          ? "bg-yellow-400 shadow-[0_0_8px_rgba(250,204,21,0.8)]"
                           : selectedPoint.markerColor === "gray" || selectedPoint.isArchived
                           ? "bg-slate-400"
                           : "bg-rose-500"
@@ -1596,6 +1629,8 @@ export default function GoogleMapClient({
                       className={`font-semibold px-2 py-0.5 rounded-full text-[10px] inline-block ${
                         selectedPoint.markerColor === "green"
                           ? "bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/20"
+                          : selectedPoint.markerColor === "yellow"
+                          ? "bg-yellow-50 dark:bg-yellow-500/10 text-yellow-700 dark:text-yellow-400 border border-yellow-300 dark:border-yellow-500/20"
                           : selectedPoint.markerColor === "gray" || selectedPoint.isArchived
                           ? "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700"
                           : "bg-rose-50 dark:bg-rose-500/10 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-500/20"
@@ -1603,6 +1638,8 @@ export default function GoogleMapClient({
                     >
                       {selectedPoint.markerColor === "green"
                         ? `🟢 Ordered (${selectedPoint.orderCount} Orders)`
+                        : selectedPoint.markerColor === "yellow"
+                        ? `🟡 ${selectedPoint.pendingOrderCount} Pending (${selectedPoint.orderCount} Orders)`
                         : selectedPoint.markerColor === "gray" || selectedPoint.isArchived
                         ? `📁 Archived (${selectedPoint.orderCount} Past Orders)`
                         : selectedPoint.isClient
@@ -1620,7 +1657,7 @@ export default function GoogleMapClient({
                 </button>
               </div>
 
-              {selectedPoint.markerColor === "green" ? (
+              {selectedPoint.markerColor === "green" || selectedPoint.markerColor === "yellow" ? (
                 <Link
                   href={`/dashboard/businesses/${selectedPoint.id}`}
                   className="w-full py-2.5 px-3 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold text-center transition-all flex items-center justify-center gap-1.5 shadow-md shadow-emerald-600/30 cursor-pointer"
@@ -1672,6 +1709,8 @@ export default function GoogleMapClient({
                       className={`w-3 h-3 rounded-full shrink-0 ${
                         selectedPoint.markerColor === "green"
                           ? "bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.7)]"
+                          : selectedPoint.markerColor === "yellow"
+                          ? "bg-yellow-400 shadow-[0_0_8px_rgba(250,204,21,0.8)]"
                           : selectedPoint.markerColor === "gray" || selectedPoint.isArchived
                           ? "bg-slate-400 shadow-[0_0_8px_rgba(100,116,139,0.7)]"
                           : "bg-rose-500 shadow-[0_0_8px_rgba(239,68,68,0.7)]"
@@ -1693,6 +1732,8 @@ export default function GoogleMapClient({
                       className={`font-semibold px-2 py-0.5 rounded-full text-[11px] ${
                         selectedPoint.markerColor === "green"
                           ? "bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/20"
+                          : selectedPoint.markerColor === "yellow"
+                          ? "bg-yellow-50 dark:bg-yellow-500/10 text-yellow-700 dark:text-yellow-400 border border-yellow-300 dark:border-yellow-500/20"
                           : selectedPoint.markerColor === "gray" || selectedPoint.isArchived
                           ? "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700"
                           : "bg-rose-50 dark:bg-rose-500/10 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-500/20"
@@ -1700,6 +1741,8 @@ export default function GoogleMapClient({
                     >
                       {selectedPoint.markerColor === "green"
                         ? `🟢 Ordered (${selectedPoint.orderCount} Orders)`
+                        : selectedPoint.markerColor === "yellow"
+                        ? `🟡 ${selectedPoint.pendingOrderCount} Pending (${selectedPoint.orderCount} Orders)`
                         : selectedPoint.markerColor === "gray" || selectedPoint.isArchived
                         ? `📁 Archived (${selectedPoint.orderCount} Past Orders)`
                         : selectedPoint.isClient
@@ -1724,7 +1767,7 @@ export default function GoogleMapClient({
                 </div>
 
                 <div className="flex flex-col gap-2 pt-1">
-                  {selectedPoint.markerColor === "green" ? (
+                  {selectedPoint.markerColor === "green" || selectedPoint.markerColor === "yellow" ? (
                     <Link
                       href={`/dashboard/businesses/${selectedPoint.id}`}
                       className="w-full py-2.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-center transition-all cursor-pointer"
@@ -1776,7 +1819,7 @@ export default function GoogleMapClient({
               <div className="text-center py-10 px-4 space-y-2">
                 <span className="text-3xl">🗺️</span>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Click any <strong className="text-emerald-600">Green</strong>, <strong className="text-slate-500">Gray</strong>, or <strong className="text-rose-600">Red</strong> pin to inspect the business. Red pins can be converted to a client.
+                  Click any <strong className="text-emerald-600">Green</strong>, <strong className="text-yellow-600">Yellow</strong>, <strong className="text-slate-500">Gray</strong>, or <strong className="text-rose-600">Red</strong> pin to inspect the business. Red pins can be converted to a client.
                 </p>
               </div>
             )}
