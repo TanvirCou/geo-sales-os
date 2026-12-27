@@ -243,7 +243,7 @@ export default function GeoapifyMapClient({
       closeOnClick: true,
       className: "current-location-popup",
     }).setHTML(
-      `<div class="map-popup-inner" style="min-width: unset; max-width: unset; padding: 7px 12px; font-size: 12px; font-weight: 600; display: flex; align-items: center; gap: 6px; white-space: nowrap; line-height: 1.3;"><span>📍 আপনি এখানে আছেন</span></div>`
+      `<div class="map-popup-inner" style="min-width: unset; max-width: unset; padding: 7px 12px; font-size: 12px; font-weight: 600; display: flex; align-items: center; gap: 6px; white-space: nowrap; line-height: 1.3;"><span>📍 You are here</span></div>`
     );
 
     popup.on("close", () => {
@@ -310,7 +310,13 @@ export default function GeoapifyMapClient({
         setScanMessage(`⚠️ ${result.error}`);
       } else if (result.prospects) {
         setProspects(result.prospects);
-        setScanMessage(`✅ আপনার বর্তমান লোকেশনের ৩ কিমি এর মধ্যে ${result.prospects.length} টি সম্ভাব্য বিজনেস (Red Mark) পাওয়া গেছে।`);
+        // Places that are already clients are not shown as leads, so do not count them
+        const leads = result.prospects.filter((p) => !p.isClient).length;
+        setScanMessage(
+          leads
+            ? `✅ Found ${leads} ${leads === 1 ? "lead" : "leads"} within 3 km. Look for the red pins.`
+            : "✅ No leads found within 3 km."
+        );
       }
     } catch (err: any) {
       setScanMessage(`❌ Scan failed: ${err.message}`);
@@ -1281,7 +1287,7 @@ export default function GeoapifyMapClient({
             onClick={handleMyLocation}
             disabled={isLocating}
             className="absolute bottom-4 max-lg:bottom-8 right-4 z-20 w-11 h-11 rounded-xl bg-white/95 dark:bg-slate-900/95 hover:bg-white dark:hover:bg-slate-900 border border-slate-200 dark:border-slate-700/80 text-slate-800 dark:text-slate-100 shadow-xl backdrop-blur-md transition-all flex items-center justify-center cursor-pointer active:scale-95 disabled:opacity-50"
-            title="আমার বর্তমান অবস্থান দেখাও (My Current Location)"
+            title="Show my location"
           >
             {isLocating ? (
               <svg className="animate-spin w-4 h-4 text-blue-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -1347,7 +1353,7 @@ export default function GeoapifyMapClient({
           {trip && (
             <RouteCard
               trip={trip}
-              from={trip.status === "fixed" && !userLocation ? "Central Hub (Dhaka)" : "📍 আপনার অবস্থান"}
+              from={trip.status === "fixed" && !userLocation ? "Central Hub (Dhaka)" : "📍 Your location"}
               onClose={handleClearRoute}
             />
           )}

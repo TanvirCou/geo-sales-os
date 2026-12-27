@@ -69,8 +69,8 @@ export default function ConfidentialSpoiler({
       title={
         hint ||
         (isHidden
-          ? "Click to reveal sensitive figure • গোপন তথ্য দেখতে ক্লিক করুন"
-          : "Click to hide figure • গোপন করতে ক্লিক করুন")
+          ? "Click to show"
+          : "Click to hide")
       }
       className={`inline-flex items-center cursor-pointer select-none rounded-lg transition-transform active:scale-95 ${
         isHidden ? "hover:opacity-90" : ""

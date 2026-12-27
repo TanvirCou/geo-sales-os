@@ -316,7 +316,13 @@ export default function GoogleMapClient({
         setScanMessage(`⚠️ ${result.error}`);
       } else if (result.prospects) {
         setProspects(result.prospects);
-        setScanMessage(`✅ আপনার বর্তমান লোকেশনের ৩ কিমি এর মধ্যে ${result.prospects.length} টি সম্ভাব্য বিজনেস (Red Mark) পাওয়া গেছে।`);
+        // Places that are already clients are not shown as leads, so do not count them
+        const leads = result.prospects.filter((p) => !p.isClient).length;
+        setScanMessage(
+          leads
+            ? `✅ Found ${leads} ${leads === 1 ? "lead" : "leads"} within 3 km. Look for the red pins.`
+            : "✅ No leads found within 3 km."
+        );
       }
     } catch (err: any) {
       setScanMessage(`❌ Scan failed: ${err.message}`);
@@ -341,7 +347,7 @@ export default function GoogleMapClient({
     const marker = new window.google.maps.Marker({
       position: { lat, lng },
       map,
-      title: "আপনি এখানে আছেন (My Location)",
+      title: "You are here",
       icon: {
         path: window.google.maps.SymbolPath.CIRCLE,
         scale: 8,
@@ -354,7 +360,7 @@ export default function GoogleMapClient({
     });
 
     const infoWindow = new window.google.maps.InfoWindow({
-      content: `<div class="map-popup-inner" style="min-width:auto;padding:6px 10px;"><span style="font-size:12px;font-weight:600;">📍 আপনি এখানে আছেন</span></div>`,
+      content: `<div class="map-popup-inner" style="min-width:auto;padding:6px 10px;"><span style="font-size:12px;font-weight:600;">📍 You are here</span></div>`,
     });
 
     infoWindow.addListener("closeclick", () => {
@@ -1470,7 +1476,7 @@ export default function GoogleMapClient({
             onClick={handleMyLocation}
             disabled={isLocating}
             className="absolute bottom-4 max-lg:bottom-8 right-4 z-20 w-11 h-11 rounded-xl bg-white/95 dark:bg-slate-900/95 hover:bg-white dark:hover:bg-slate-900 border border-slate-200 dark:border-slate-700/80 text-slate-800 dark:text-slate-100 shadow-xl backdrop-blur-md transition-all flex items-center justify-center cursor-pointer active:scale-95 disabled:opacity-50"
-            title="আমার বর্তমান অবস্থান দেখাও (My Current Location)"
+            title="Show my location"
           >
             {isLocating ? (
               <svg className="animate-spin w-4 h-4 text-blue-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -1536,7 +1542,7 @@ export default function GoogleMapClient({
           {trip && (
             <RouteCard
               trip={trip}
-              from={trip.status === "fixed" && !userLocation ? "Central Hub (Dhaka)" : "📍 আপনার অবস্থান"}
+              from={trip.status === "fixed" && !userLocation ? "Central Hub (Dhaka)" : "📍 Your location"}
               onClose={handleClearRoute}
             />
           )}

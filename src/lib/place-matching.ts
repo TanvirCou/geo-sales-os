@@ -5,6 +5,7 @@ import {
   getDistrictCoordinates,
   normalizePlaceText,
 } from "./district-resolver";
+import { findKnownAreas, type KnownArea } from "./known-areas";
 
 /** One search result from any map provider, reduced to what is needed to judge it. */
 export interface PlaceCandidate {
@@ -38,6 +39,8 @@ export interface ParsedLocation {
   areaNumbers: Map<string, string>;
   numbers: Set<string>;
   postcode: string | null;
+  /** Well-known areas the address names; the place must be in one of them. */
+  knownAreas: KnownArea[];
   text: string;
 }
 
@@ -175,16 +178,35 @@ export function parseLocation(location: string, district?: string | null): Parse
     }
   });
 
+  const foundDistrict = extractDistrictFromText(text) || district || null;
   return {
-    district: extractDistrictFromText(text) || district || null,
+    district: foundDistrict,
     segments,
     tokens: significantTokens(text),
     areaNumbers,
     numbers: new Set(all.filter((w) => /^\d+$/.test(w))),
     // Written at the end, as in "Dhaka-1219"; road and house numbers come earlier
     postcode: clean(text).match(/(?:^|[^\d])([1-9]\d{3})[\s.।]*(?:bangladesh)?[\s.]*$/)?.[1] ?? null,
+    knownAreas: findKnownAreas(text, foundDistrict),
     text,
   };
+}
+
+/** False when the address names a well-known area and the point is outside it. */
+export function isInNamedArea(point: { latitude: number; longitude: number }, location: ParsedLocation): boolean {
+  return location.knownAreas.length === 0 || location.knownAreas.some((a) => distanceKm(point, a) <= a.km);
+}
+
+/**
+ * True when a saved place text ("Road 5, Mirpur, Dhaka - 1216, Bangladesh") names something the
+ * address names too. Its first part may be some shop, so that must match completely.
+ */
+export function placeTextMatches(placeText: string, location: ParsedLocation): boolean {
+  const [first, ...rest] = placeText.split(",");
+  const names = withJoinedWords(location.text);
+  const isNamed = (w: string) => names.some((n) => samePlaceWord(n, w));
+  const firstWords = significantTokens(first);
+  return (firstWords.length > 0 && firstWords.every(isNamed)) || withJoinedWords(rest.join(",")).some(isNamed);
 }
 
 /**
@@ -263,6 +285,7 @@ export function scoreCandidate(
 ): ScoredCandidate | null {
   if (candidate.kind === "region") return null;
   if (location.district && !isInDistrict(candidate, location.district)) return null;
+  if (!isInNamedArea(candidate, location)) return null;
 
   const locationWords = words(location.text);
   const locationNames = withJoinedWords(location.text);
@@ -358,6 +381,19 @@ export function pickBestCandidate(
     if (ambiguous) return null;
   }
   return best;
+}
+
+/** True when two shop names mean the same shop: "Oishi Beauty Parlours" and "OISHI BEAUTY PARLOR". */
+export function sameShopName(a: string, b: string): boolean {
+  // Map names can carry their address after a comma
+  const [x, y] = [a, b].map((name) => name.split(",")[0]);
+  const [wx, wy] = [x, y].map((name) => words(name).filter((w) => w !== "new" && w !== "the"));
+  if (wx.join(" ") === wy.join(" ")) return true;
+  // "Quick Bite" is not "Bite N Go", and "Kabab Mahal" is not "Food Mahal"
+  if (!wx[0] || !wy[0] || !samePlaceWord(wx[0], wy[0])) return false;
+  const [short, long] = [significantTokens(x), significantTokens(y)].sort((s, t) => s.length - t.length);
+  const shared = short.filter((w) => long.some((l) => samePlaceWord(w, l)));
+  return shared.length > short.length / 2;
 }
 
 export interface BusinessIdentity {

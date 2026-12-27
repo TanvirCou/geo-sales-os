@@ -2,6 +2,13 @@
 
 import { db } from "@/lib/db";
 import { requireAuth } from "./auth";
+import { writtenAddress } from "@/lib/business-address";
+import { isWantedLead } from "@/lib/lead-filter";
+import { distanceKm, sameShopName } from "@/lib/place-matching";
+
+// Client pins can be off by a few streets, so allow more distance when the names are identical
+const SAME_NAME_KM = 3;
+const SIMILAR_NAME_KM = 0.3;
 
 export interface MapBusiness {
   id: string;
@@ -154,7 +161,7 @@ export async function getMapBusinesses(params?: MapFilterParams) {
       category: b.category,
       area: b.area,
       district: b.district,
-      address: b.address,
+      address: writtenAddress(b),
       phoneRaw: b.phoneRaw,
       latitude: lat,
       longitude: lng,
@@ -232,7 +239,8 @@ export async function fetchLiveRestaurantProspects(params: {
       "service.beauty",
     ].join(",");
     const effectiveRadius = params.radiusMeters || 3000;
-    const url = `https://api.geoapify.com/v2/places?categories=${categories}&filter=circle:${lon},${lat},${effectiveRadius}&bias=proximity:${lon},${lat}&limit=150&apiKey=${apiKey}`;
+    // Only places with a name: many tea stalls on the map have none, and cannot be told apart or contacted
+    const url = `https://api.geoapify.com/v2/places?categories=${categories}&conditions=named&filter=circle:${lon},${lat},${effectiveRadius}&bias=proximity:${lon},${lat}&limit=150&apiKey=${apiKey}`;
     const res = await fetch(url, { cache: "no-store" });
     const data = await res.json();
 
@@ -254,16 +262,21 @@ export async function fetchLiveRestaurantProspects(params: {
         isActive: true,
         category: true,
         address: true,
+        area: true,
+        district: true,
+        coordinateSource: true,
         _count: { select: { orders: true } },
       },
     });
 
     // A place can be listed as both a restaurant and accommodation, so drop those too
     const leads = data.features.filter(
-      (f: any) => !(f.properties.categories || []).some((c: string) => c.startsWith("accommodation"))
+      (f: any) =>
+        f.properties.name?.trim() &&
+        !(f.properties.categories || []).some((c: string) => c.startsWith("accommodation"))
     );
 
-    const prospects: RestaurantProspect[] = leads.map((f: any) => {
+    const places: RestaurantProspect[] = leads.map((f: any) => {
       const plat = f.properties.lat;
       const plon = f.properties.lon;
       const address =
@@ -290,25 +303,20 @@ export async function fetchLiveRestaurantProspects(params: {
           ? "Cafe"
           : "Restaurant";
 
-      const rawName = f.properties.name?.trim();
-      const fallbackName = f.properties.street
-        ? `${catLabel} on ${f.properties.street}`
-        : f.properties.suburb
-        ? `${catLabel} (${f.properties.suburb})`
-        : `${catLabel} Lead`;
-      const name = rawName || fallbackName;
+      const name = f.properties.name.trim();
 
       const placeId = f.properties.place_id || `geo_${plat}_${plon}`;
 
-      // Check if this restaurant already exists in our client DB
+      // Check if this place is already a client. Being close is not enough, as shops share buildings,
+      // and a name alone is not enough either, as chains have many branches.
       const matchedClient = dbClients.find((c) => {
-        if (c.name.toLowerCase() === name.toLowerCase()) return true;
-        if (c.latitude && c.longitude) {
-          const dLat = Math.abs(Number(c.latitude) - plat);
-          const dLon = Math.abs(Number(c.longitude) - plon);
-          return dLat < 0.0004 && dLon < 0.0004; // ~40m proximity
-        }
-        return false;
+        const hasExactName = c.name.trim().toLowerCase() === name.toLowerCase();
+        if (c.latitude == null || c.longitude == null) return hasExactName;
+        const km = distanceKm(
+          { latitude: plat, longitude: plon },
+          { latitude: Number(c.latitude), longitude: Number(c.longitude) }
+        );
+        return km < (hasExactName ? SAME_NAME_KM : SIMILAR_NAME_KM) && sameShopName(c.name, name);
       });
 
       const isClient = !!matchedClient;
@@ -318,7 +326,7 @@ export async function fetchLiveRestaurantProspects(params: {
         id: placeId,
         name: matchedClient?.name || name,
         category: matchedClient?.category || catLabel,
-        address: matchedClient?.address || address,
+        address: (matchedClient && writtenAddress(matchedClient)) || address,
         latitude: matchedClient?.latitude != null ? Number(matchedClient.latitude) : plat,
         longitude: matchedClient?.longitude != null ? Number(matchedClient.longitude) : plon,
         isClient,
@@ -328,6 +336,9 @@ export async function fetchLiveRestaurantProspects(params: {
         markerColor: !isClient ? ("red" as const) : isArchived ? ("gray" as const) : ("green" as const),
       };
     });
+
+    // Places already in our records stay, whatever they are called
+    const prospects = places.filter((p) => p.isClient || isWantedLead(p.name));
 
     return { prospects, total: prospects.length };
   } catch (err: any) {

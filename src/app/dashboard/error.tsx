@@ -40,15 +40,15 @@ export default function DashboardError({
           {/* Heading */}
           <div className="space-y-2">
             <span className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full text-xs font-semibold uppercase tracking-wider bg-rose-50 dark:bg-rose-500/10 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-500/20">
-              মডিউল ত্রুটি • Module Error
+              Something Went Wrong
             </span>
 
             <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
-              এই সেকশনটি লোড করা সম্ভব হয়নি
+              This section didn&apos;t load
             </h2>
 
             <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 max-w-sm mx-auto leading-relaxed">
-              সার্ভার বা ডেটাবেজ সংযোগে সাময়িক সমস্যা দেখা দিয়েছে। পুনরায় রিলোড করে চেষ্টা করতে পারেন।
+              There may be a short problem with the server or database. Please try again.
             </p>
           </div>
 
@@ -60,7 +60,7 @@ export default function DashboardError({
               className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 active:scale-95 disabled:opacity-50 transition-all shadow-md shadow-blue-600/20 cursor-pointer"
             >
               <RefreshCw className={`w-4 h-4 ${isRetrying ? "animate-spin" : ""}`} />
-              <span>{isRetrying ? "চেষ্টা করা হচ্ছে..." : "পুনরায় চেষ্টা করুন (Retry)"}</span>
+              <span>{isRetrying ? "Trying again..." : "Try Again"}</span>
             </button>
 
             <Link
@@ -68,7 +68,7 @@ export default function DashboardError({
               className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700/80 active:scale-95 transition-all cursor-pointer"
             >
               <Home className="w-4 h-4" />
-              <span>ড্যাশবোর্ড হোম</span>
+              <span>Go to Dashboard</span>
             </Link>
           </div>
 
@@ -81,7 +81,7 @@ export default function DashboardError({
             >
               <span className="flex items-center gap-1.5">
                 <Terminal className="w-3 h-3 text-slate-400" />
-                <span>ত্রুটির বিবরণ (Debug Info)</span>
+                <span>Technical details</span>
               </span>
               {showDetails ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
             </button>

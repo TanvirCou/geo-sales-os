@@ -20,13 +20,13 @@ export default function DashboardNotFound() {
           {/* Heading */}
           <div className="space-y-2">
             <span className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full text-xs font-semibold uppercase tracking-wider bg-indigo-50 dark:bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-500/20">
-              404 • ডেটা পাওয়া যায়নি
+              404 • Not Found
             </span>
             <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
-              নির্দিষ্ট রেকর্ডটি বিদ্যমান নেই
+              We can&apos;t find this record
             </h1>
             <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 max-w-sm mx-auto leading-relaxed">
-              আপনি যে ব্যবসা প্রতিষ্ঠান, অর্ডার বা রেকর্ড দেখতে চাইছেন, তা ডেটাবেজে খুঁজে পাওয়া যায়নি অথবা মুছে ফেলা হয়েছে।
+              The business, order or record you are looking for may have been deleted, or the link may be wrong.
             </p>
           </div>
 
@@ -37,7 +37,7 @@ export default function DashboardNotFound() {
               className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 active:scale-95 transition-all shadow-md shadow-blue-600/20 cursor-pointer"
             >
               <Home className="w-4 h-4" />
-              <span>ড্যাশবোর্ড ওভারভিউ</span>
+              <span>Dashboard</span>
             </Link>
 
             <Link
@@ -45,7 +45,7 @@ export default function DashboardNotFound() {
               className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700/80 active:scale-95 transition-all cursor-pointer"
             >
               <Building2 className="w-4 h-4 text-blue-500" />
-              <span>ব্যবসা তালিকা</span>
+              <span>Businesses</span>
             </Link>
 
             <Link
@@ -53,7 +53,7 @@ export default function DashboardNotFound() {
               className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700/80 active:scale-95 transition-all cursor-pointer"
             >
               <Package className="w-4 h-4 text-amber-500" />
-              <span>অর্ডার তালিকা</span>
+              <span>Orders</span>
             </Link>
           </div>
         </div>

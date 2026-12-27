@@ -30,15 +30,15 @@ export default function GlobalError({
           {/* Heading */}
           <div className="space-y-2">
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider bg-rose-500/10 text-rose-400 border border-rose-500/20">
-              সিস্টেম এরর • System Level Failure
+              Something Went Wrong
             </span>
 
             <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
-              অ্যাপ্লিকেশন লোড করতে সমস্যা হয়েছে
+              The app didn&apos;t load
             </h1>
 
             <p className="text-xs sm:text-sm text-slate-400 max-w-sm mx-auto leading-relaxed">
-              সিস্টেম রুট কম্পোনেন্টে অনাকাঙ্ক্ষিত ত্রুটি ঘটেছে। অনুগ্রহ করে পেজটি পুনরায় রিফ্রেশ করুন।
+              This is usually temporary. Please reload the page.
             </p>
           </div>
 
@@ -49,7 +49,7 @@ export default function GlobalError({
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-semibold text-sm text-white bg-blue-600 hover:bg-blue-700 active:scale-95 transition-all shadow-md shadow-blue-600/25 cursor-pointer"
             >
               <RefreshCw className="w-4 h-4" />
-              <span>পুনরায় লোড করুন (Reload)</span>
+              <span>Reload</span>
             </button>
 
             <a
@@ -57,7 +57,7 @@ export default function GlobalError({
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-semibold text-sm text-slate-300 bg-slate-800 hover:bg-slate-700 active:scale-95 transition-all border border-slate-700 cursor-pointer"
             >
               <Home className="w-4 h-4" />
-              <span>ড্যাশবোর্ডে যান</span>
+              <span>Go to Dashboard</span>
             </a>
           </div>
 

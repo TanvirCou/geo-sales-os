@@ -1,5 +1,6 @@
 import { extractDistrictFromText, getDistrictCoordinates } from "./district-resolver";
 import {
+  distanceKm,
   isDistrictTown,
   parseLocation,
   pickBestCandidate,
@@ -149,6 +150,21 @@ function districtCenter(location: ParsedLocation, provider: GeocodeResult["provi
   };
 }
 
+/** The centre of the area the address names, for when no street or shop could be found in it. */
+function namedAreaCenter(location: ParsedLocation, provider: GeocodeResult["provider"]): GeocodeResult | null {
+  const [smallest, ...others] = [...location.knownAreas].sort((a, b) => a.km - b.km);
+  // Two areas far apart: we do not know which one is meant
+  if (!smallest || others.some((o) => distanceKm(smallest, o) > smallest.km + o.km)) return null;
+  return {
+    success: true,
+    latitude: smallest.latitude,
+    longitude: smallest.longitude,
+    formattedAddress: `${smallest.name}, ${smallest.district}, Bangladesh`,
+    confidence: 0.6,
+    provider,
+  };
+}
+
 function toResult(best: ScoredCandidate, provider: GeocodeResult["provider"]): GeocodeResult {
   const { name, formatted, kind } = best.candidate;
   const isUnnamedArea = kind === "suburb" && name && !formatted.toLowerCase().includes(name.toLowerCase());
@@ -208,6 +224,8 @@ export async function geocodeGeoapify(
   }
 
   if (best) return toResult(best, "GEOAPIFY");
+  const areaCenter = namedAreaCenter(parsed, "GEOAPIFY");
+  if (areaCenter) return areaCenter;
   if (townCenter) return townCenter;
   return {
     success: false,
@@ -327,6 +345,8 @@ export async function geocodeGoogleMaps(
   }
 
   if (best) return toResult(best, "GOOGLE");
+  const areaCenter = namedAreaCenter(parsed, "GOOGLE");
+  if (areaCenter) return areaCenter;
   if (townCenter) return townCenter;
   return { success: false, error: "No matching location found in Google Maps.", provider: "GOOGLE" };
 }
