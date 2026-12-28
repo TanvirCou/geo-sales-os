@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { requireAuth } from "./auth";
 import { hasPermission } from "@/lib/permissions";
 import { revalidatePath } from "next/cache";
+import { BUSINESS_CATEGORIES, chooseCategory, guessCategory, toCategory } from "@/lib/business-category";
 import { extractDistrictFromText } from "@/lib/district-resolver";
 import {
   resolveDualGeocoding,
@@ -560,7 +561,9 @@ export async function createBusiness(data: BusinessInput) {
           address: formattedAddress || data.address?.trim() || existing.address,
           area: data.area?.trim() || existing.area,
           district: resolvedDistrict || existing.district,
-          category: data.category?.trim() || existing.category,
+          category: data.category
+            ? chooseCategory(data.category, data.name, data.address)
+            : existing.category || guessCategory(data.name, data.address),
           contactName: data.contactName?.trim() || existing.contactName,
           phoneRaw: data.phoneRaw?.trim() || existing.phoneRaw,
           phoneNormalized: phoneNormalized || existing.phoneNormalized,
@@ -597,7 +600,7 @@ export async function createBusiness(data: BusinessInput) {
     const business = await db.business.create({
       data: {
         name: data.name.trim(),
-        category: data.category?.trim() || null,
+        category: toCategory(data.category) ?? guessCategory(data.name, data.address),
         area: data.area?.trim() || null,
         district: resolvedDistrict,
         contactName: data.contactName?.trim() || null,
@@ -688,7 +691,7 @@ export async function updateBusiness(id: string, data: BusinessInput) {
       where: { id },
       data: {
         name: data.name.trim(),
-        category: data.category?.trim() || null,
+        category: toCategory(data.category) ?? guessCategory(data.name, data.address),
         area: data.area?.trim() || null,
         district: resolvedDistrict,
         contactName: data.contactName?.trim() || null,
@@ -807,12 +810,8 @@ export async function getBusinessFilterOptions() {
   await requireAuth();
 
   const businesses = await db.business.findMany({
-    select: { category: true, area: true, district: true },
+    select: { area: true, district: true },
   });
-
-  const categories = Array.from(
-    new Set(businesses.map((b) => b.category).filter(Boolean) as string[])
-  ).sort();
 
   const areas = Array.from(
     new Set(businesses.map((b) => b.area).filter(Boolean) as string[])
@@ -822,7 +821,7 @@ export async function getBusinessFilterOptions() {
     new Set(businesses.map((b) => b.district).filter(Boolean) as string[])
   ).sort();
 
-  return { categories, areas, districts };
+  return { categories: [...BUSINESS_CATEGORIES], areas, districts };
 }
 
 export async function bulkDeleteBusinesses(ids: string[]) {

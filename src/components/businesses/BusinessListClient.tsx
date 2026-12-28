@@ -19,6 +19,7 @@ import {
   AutocompleteSuggestion,
   BusinessInput,
 } from "@/actions/businesses";
+import { BUSINESS_CATEGORIES, guessCategory, toCategory } from "@/lib/business-category";
 import { BANGLADESH_DISTRICTS } from "@/lib/district-resolver";
 import { useRouter } from "next/navigation";
 import {
@@ -159,6 +160,7 @@ export default function BusinessListClient({
     };
   }, [openActionBusiness]);
   const [formName, setFormName] = useState("");
+  // Empty until someone picks one, so the category follows the name being typed
   const [formCategory, setFormCategory] = useState("");
   const [formArea, setFormArea] = useState("");
   const [formDistrict, setFormDistrict] = useState("");
@@ -363,6 +365,8 @@ export default function BusinessListClient({
   };
 
 
+  const shownCategory = formCategory || guessCategory(formName, formAddress);
+
   const openAddModal = () => {
     setEditingBusiness(null);
     setFormName("");
@@ -385,7 +389,7 @@ export default function BusinessListClient({
   const openEditModal = (b: BusinessItem) => {
     setEditingBusiness(b);
     setFormName(b.name);
-    setFormCategory(b.category || "");
+    setFormCategory(toCategory(b.category) ?? "");
     setFormArea(b.area || "");
     setFormDistrict(b.district || "Dhaka");
     setFormContact(b.contactName || "");
@@ -442,7 +446,7 @@ export default function BusinessListClient({
 
     const payload: BusinessInput = {
       name: formName.trim(),
-      category: formCategory.trim() || undefined,
+      category: shownCategory,
       area: resolvedArea || undefined,
       district: formDistrict.trim() || undefined,
       contactName: formContact.trim() || undefined,
@@ -1060,13 +1064,17 @@ export default function BusinessListClient({
               {/* Category */}
               <div className="space-y-1">
                 <label className="text-xs font-medium text-slate-700 dark:text-slate-300">Category</label>
-                <input
-                  type="text"
-                  value={formCategory}
+                <select
+                  value={shownCategory}
                   onChange={(e) => setFormCategory(e.target.value)}
-                  placeholder="e.g. Restaurant, Wholesale, Superstore"
-                  className="w-full px-3.5 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500 shadow-sm"
-                />
+                  className="w-full px-3.5 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500 shadow-sm cursor-pointer"
+                >
+                  {BUSINESS_CATEGORIES.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               {/* District (Required) */}

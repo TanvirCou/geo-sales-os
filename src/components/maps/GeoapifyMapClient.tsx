@@ -116,7 +116,7 @@ export default function GeoapifyMapClient({
         return {
           id: b.id,
           name: b.name,
-          category: b.category || "Hospitality",
+          category: b.category || "General",
           area: b.area || "Dhaka",
           district: b.district || "",
           address: b.address || "Address on record",
@@ -1389,7 +1389,7 @@ export default function GeoapifyMapClient({
               const newClientPoint: UnifiedMapPoint = {
                 id: newId || `client_${Date.now()}`,
                 name: name,
-                category: addFromMapPreset.category || "Hospitality",
+                category: addFromMapPreset.category || "General",
                 area: addFromMapPreset.area || "Dhaka",
                 district: addFromMapPreset.district || "Dhaka",
                 address: addFromMapPreset.address || "Address on record",

@@ -96,7 +96,7 @@ export default function ImportManagerClient() {
       },
       {
         "Business Name": "KFC Mirpur",
-        "Category": "Fast Food",
+        "Category": "Restaurant",
         "Phone Number": "01822334455",
         "Address": "Mirpur 10 Circle, Dhaka",
         "Total Amount": 1800,
@@ -106,7 +106,7 @@ export default function ImportManagerClient() {
       },
       {
         "Business Name": "Takeout Banani",
-        "Category": "Burger Shop",
+        "Category": "Cafe",
         "Phone Number": "01933445566",
         "Address": "Road 11, Banani, Dhaka",
         "Total Amount": 2750,
@@ -116,7 +116,7 @@ export default function ImportManagerClient() {
       },
       {
         "Business Name": "Bhai Bhai Enterprise",
-        "Category": "Retail Store",
+        "Category": "General",
         "Phone Number": "01644556677",
         "Address": "Chawkbazar, Old Dhaka",
         "Total Amount": 1200,
@@ -430,7 +430,7 @@ export default function ImportManagerClient() {
         return {
           rowId: `row_${idx + 1}`,
           businessName: businessName || `Business ${idx + 1}`,
-          category: category || "General",
+          category: category || undefined,
           location,
           totalPrice,
           phoneRaw,

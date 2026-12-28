@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { decrypt } from "@/lib/encryption";
 import { mapSteadfastStatus } from "@/lib/steadfast-status";
 import { resolveDualGeocoding } from "@/lib/geocoding";
+import { guessCategory } from "@/lib/business-category";
 import { extractDistrictFromText } from "@/lib/district-resolver";
 
 export async function GET() {
@@ -157,6 +158,7 @@ export async function POST(req: NextRequest) {
           const newBiz = await db.business.create({
             data: {
               name: recipientName,
+              category: guessCategory(recipientName, recipientAddress),
               address: recipientAddress || dual.primaryFormattedAddress,
               phoneRaw: recipientPhone,
               phoneNormalized: phoneNorm,

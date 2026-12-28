@@ -12,6 +12,7 @@ import {
   geocodeGoogleMaps,
   geocodeGeoapify,
 } from "@/lib/geocoding";
+import { chooseCategory, toCategory } from "@/lib/business-category";
 
 export interface RawImportRow {
   rowId: string;
@@ -32,6 +33,8 @@ export interface ResolvedImportRow {
   rowId: string;
   businessName: string;
   category?: string;
+  /** The file named the category, so it is not a guess from the name. */
+  isCategoryGiven?: boolean;
   location: string;
   totalPrice?: number | null;
   phoneRaw: string;
@@ -385,7 +388,8 @@ export async function previewAndGeocodeBatch(
     resolvedRows.push({
       rowId: raw.rowId,
       businessName: raw.businessName.trim(),
-      category: raw.category?.trim() || "General",
+      category: chooseCategory(raw.category, raw.businessName, raw.location),
+      isCategoryGiven: (toCategory(raw.category) ?? "General") !== "General",
       location: raw.location.trim(),
       totalPrice: price,
       phoneRaw: raw.phoneRaw.trim(),
@@ -530,7 +534,8 @@ export async function previewAndGeocodeChunk(
     resolvedRows.push({
       rowId: raw.rowId,
       businessName: raw.businessName.trim(),
-      category: raw.category?.trim() || "General",
+      category: chooseCategory(raw.category, raw.businessName, raw.location),
+      isCategoryGiven: (toCategory(raw.category) ?? "General") !== "General",
       location: raw.location.trim(),
       totalPrice: price,
       phoneRaw: raw.phoneRaw.trim(),
@@ -686,7 +691,11 @@ export async function commitImportBatch(rows: ResolvedImportRow[]): Promise<{
                 updateData.externalPlaceId = primaryRow.placeId || existing.externalPlaceId;
               }
 
-              if (primaryRow.category && (!existing.category || existing.category === "General")) {
+              // Someone may have chosen "General" by hand, so a guess does not replace it
+              if (
+                primaryRow.category &&
+                (!existing.category || (existing.category === "General" && primaryRow.isCategoryGiven))
+              ) {
                 updateData.category = primaryRow.category;
               }
 
@@ -772,7 +781,7 @@ export async function commitImportBatch(rows: ResolvedImportRow[]): Promise<{
                     : primaryRow.manualLocation
                     ? "import_manual"
                     : "import_geocoded",
-                category: primaryRow.category?.trim() || "General",
+                category: chooseCategory(primaryRow.category, primaryRow.businessName, primaryRow.location),
                 isActive: true,
               },
             });

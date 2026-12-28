@@ -3,6 +3,7 @@
 import { db } from "@/lib/db";
 import { requireAuth } from "./auth";
 import { writtenAddress } from "@/lib/business-address";
+import { chooseCategory, guessCategory } from "@/lib/business-category";
 import { isWantedLead } from "@/lib/lead-filter";
 import { distanceKm, sameShopName } from "@/lib/place-matching";
 
@@ -294,16 +295,20 @@ export async function fetchLiveRestaurantProspects(params: {
         cats[0] ||
         "catering.restaurant";
 
+      const name = f.properties.name.trim();
+
+      // The map lists many parlours and cafes loosely, so the name decides first
+      const guess = guessCategory(name);
       const catLabel =
-        catRaw.includes("beauty") || catRaw.includes("salon")
-          ? "Beauty Parlour"
-          : catRaw.includes("fast_food")
-          ? "Fast Food"
+        guess !== "General"
+          ? guess
+          : catRaw.includes("hairdresser")
+          ? "Saloon"
+          : catRaw.includes("beauty") || catRaw.includes("salon")
+          ? "Parlour"
           : catRaw.includes("cafe")
           ? "Cafe"
           : "Restaurant";
-
-      const name = f.properties.name.trim();
 
       const placeId = f.properties.place_id || `geo_${plat}_${plon}`;
 
@@ -405,7 +410,7 @@ export async function convertProspectToClient(prospect: {
       data: {
         name: prospect.name.trim(),
         address: prospect.address?.trim() || null,
-        category: prospect.category || "Restaurant",
+        category: chooseCategory(prospect.category, prospect.name, prospect.address),
         area: prospect.area || "Dhaka",
         district: prospect.district || "Dhaka",
         latitude: prospect.latitude,
@@ -549,7 +554,7 @@ export async function searchLivePlacesAcrossBD(query: string): Promise<Restauran
             : rawCat.includes("cafe")
             ? "Cafe"
             : rawCat.includes("beauty") || rawCat.includes("salon")
-            ? "Beauty Parlour"
+            ? "Parlour"
             : "Restaurant";
 
         const matched = dbClients.find((c) => {

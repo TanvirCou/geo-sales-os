@@ -9,6 +9,7 @@ import {
   deleteSession,
   getSession,
   SESSION_COOKIE,
+  SESSION_SECONDS,
 } from "@/lib/auth";
 
 export async function loginAction(formData: FormData) {
@@ -38,7 +39,7 @@ export async function loginAction(formData: FormData) {
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
     path: "/",
-    maxAge: 8 * 60 * 60, // 8 hours in seconds
+    maxAge: SESSION_SECONDS,
   });
 
   redirect("/dashboard");

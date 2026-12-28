@@ -5,6 +5,7 @@ import { createBusiness, BusinessInput } from "@/actions/businesses";
 import { useRouter } from "next/navigation";
 import { X, Building2, MapPin, CheckCircle2 } from "lucide-react";
 import { useToast } from "@/components/ui/Toast";
+import { BUSINESS_CATEGORIES, chooseCategory } from "@/lib/business-category";
 import { BANGLADESH_DISTRICTS } from "@/lib/district-resolver";
 
 export interface MapPointPreset {
@@ -43,7 +44,7 @@ export default function AddBusinessFromMapModal({
   };
 
   const [formName, setFormName] = useState(preset?.name ?? "");
-  const [formCategory, setFormCategory] = useState(preset?.category ?? "");
+  const [formCategory, setFormCategory] = useState("");
   const [formArea, setFormArea] = useState(preset?.area ?? "");
   const [formDistrict, setFormDistrict] = useState(() => resolveInitialDistrict(preset?.district));
   const [formPhone, setFormPhone] = useState(preset?.phoneRaw ?? "");
@@ -72,7 +73,7 @@ export default function AddBusinessFromMapModal({
   useEffect(() => {
     if (preset) {
       setFormName(preset.name ?? "");
-      setFormCategory(preset.category ?? "");
+      setFormCategory("");
       setFormArea(preset.area ?? "");
       setFormDistrict(resolveInitialDistrict(preset.district));
       setFormPhone(preset.phoneRaw ?? "");
@@ -85,6 +86,8 @@ export default function AddBusinessFromMapModal({
   }, [preset]);
 
   if (!preset) return null;
+
+  const shownCategory = formCategory || chooseCategory(preset.category, formName, formAddress);
 
   const handleSave = () => {
     const errors: {
@@ -119,7 +122,7 @@ export default function AddBusinessFromMapModal({
 
     const payload: BusinessInput = {
       name: formName.trim(),
-      category: formCategory.trim() || undefined,
+      category: shownCategory,
       area: formArea.trim() || undefined,
       district: formDistrict.trim() || undefined,
       contactName: formContact.trim() || undefined,
@@ -208,13 +211,17 @@ export default function AddBusinessFromMapModal({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1">
               <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Category</label>
-              <input
-                type="text"
-                value={formCategory}
+              <select
+                value={shownCategory}
                 onChange={(e) => setFormCategory(e.target.value)}
-                placeholder="e.g. Restaurant"
-                className="w-full px-3.5 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500 shadow-sm"
-              />
+                className="w-full px-3.5 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500 shadow-sm cursor-pointer"
+              >
+                {BUSINESS_CATEGORIES.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
             </div>
             <div className="space-y-1">
               <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">

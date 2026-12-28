@@ -44,3 +44,5 @@ next-env.d.ts
 # location repair reports (contain customer data)
 /location-report-*.csv
 /location-backup-*.json
+/category-report-*.csv
+/category-backup-*.json
