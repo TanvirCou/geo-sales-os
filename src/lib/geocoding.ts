@@ -19,6 +19,8 @@ export interface GeocodeResult {
   confidence?: number;
   provider?: "GEOAPIFY" | "GOOGLE";
   error?: string;
+  /** The provider refused or did not answer, so this says nothing about the address. */
+  isUnavailable?: boolean;
 }
 
 export interface DualGeocodeResult {
@@ -280,6 +282,7 @@ function fromGoogle(result: any): PlaceCandidate | null {
   };
 }
 
+/** Only succeeds with a place Google itself returned, never with an area centre of our own. */
 export async function geocodeGoogleMaps(
   businessName: string,
   location: string,
@@ -290,16 +293,14 @@ export async function geocodeGoogleMaps(
     process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
 
   if (!apiKey) {
-    return { success: false, error: "Google Maps API key is not configured.", provider: "GOOGLE" };
+    return { success: false, error: "Google Maps API key is not configured.", provider: "GOOGLE", isUnavailable: true };
   }
   if (googleDenied && googleDenied.until > Date.now()) {
-    return { success: false, error: googleDenied.error, provider: "GOOGLE" };
+    return { success: false, error: googleDenied.error, provider: "GOOGLE", isUnavailable: true };
   }
 
   const parsed = parseLocation(location, district);
-  const townCenter = isDistrictTown(parsed) ? districtCenter(parsed, "GOOGLE") : null;
   if (parsed.tokens.length === 0 && !parsed.postcode) {
-    if (townCenter) return townCenter;
     return { success: false, error: "The address does not name an area.", provider: "GOOGLE" };
   }
 
@@ -312,6 +313,7 @@ export async function geocodeGoogleMaps(
 
   const candidates: PlaceCandidate[] = [];
   let best: ScoredCandidate | null = null;
+  let hasAnswered = false;
   for (const query of queries) {
     try {
       const res = await fetch(
@@ -328,11 +330,13 @@ export async function geocodeGoogleMaps(
           data.error_message || "Google Maps API request was denied. Ensure billing is enabled.";
         console.warn("Google Geocoding REQUEST_DENIED:", error);
         googleDenied = { until: Date.now() + 10 * 60 * 1000, error };
-        return { success: false, error, provider: "GOOGLE" };
+        return { success: false, error, provider: "GOOGLE", isUnavailable: true };
       }
-      if (data.status === "OVER_QUERY_LIMIT") {
-        return { success: false, error: "Google Maps quota or rate limit exceeded.", provider: "GOOGLE" };
+      if (data.status === "OVER_QUERY_LIMIT" || data.status === "OVER_DAILY_LIMIT") {
+        const error = data.error_message || "Google Maps quota or rate limit exceeded.";
+        return { success: false, error, provider: "GOOGLE", isUnavailable: true };
       }
+      if (data.status === "OK" || data.status === "ZERO_RESULTS") hasAnswered = true;
       for (const result of data.results || []) {
         const candidate = fromGoogle(result);
         if (candidate) candidates.push(candidate);
@@ -345,9 +349,9 @@ export async function geocodeGoogleMaps(
   }
 
   if (best) return toResult(best, "GOOGLE");
-  const areaCenter = namedAreaCenter(parsed, "GOOGLE");
-  if (areaCenter) return areaCenter;
-  if (townCenter) return townCenter;
+  if (!hasAnswered) {
+    return { success: false, error: "Google Maps did not respond.", provider: "GOOGLE", isUnavailable: true };
+  }
   return { success: false, error: "No matching location found in Google Maps.", provider: "GOOGLE" };
 }
 

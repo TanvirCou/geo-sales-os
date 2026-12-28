@@ -152,16 +152,12 @@ export default function SettingsClient({
 
     let totalDone = 0;
     let totalSuccess = 0;
+    let lastId: string | undefined;
 
     try {
       while (!syncPausedRef.current) {
-        const res = await syncGoogleMapsPinsChunk(syncChunkSize);
-        if (!res.success) {
-          addSyncLog(`Error: ${res.error || "Sync chunk failed"}`, "error");
-          toast.error(res.error || "Sync error occurred");
-          break;
-        }
-
+        const res = await syncGoogleMapsPinsChunk(syncChunkSize, lastId);
+        lastId = res.lastId;
         totalDone += res.processedCount;
         totalSuccess += res.successCount;
 
@@ -170,19 +166,29 @@ export default function SettingsClient({
             ? {
                 ...prev,
                 googleLocatedCount: prev.googleLocatedCount + res.successCount,
-                missingGoogleCount: res.remainingCount,
+                missingGoogleCount: prev.missingGoogleCount - res.successCount,
               }
             : null
         );
 
+        if (!res.success) {
+          addSyncLog(`Sync stopped, Google said: ${res.error || "Unknown error"}`, "error");
+          toast.error(res.error || "Google Maps is not available right now.");
+          break;
+        }
+
         addSyncLog(
-          `Chunk processed: ${res.processedCount} businesses (${res.successCount} pins updated). Remaining: ${res.remainingCount}`,
+          `Checked ${res.processedCount} businesses, Google found ${res.successCount}. Left to check: ${res.remainingCount}`,
           res.successCount > 0 ? "success" : "info"
         );
 
-        if (res.completed || res.remainingCount === 0) {
-          addSyncLog("All businesses are now fully synchronized with Google Map pins!", "success");
-          toast.success("All Google Map pins synchronized successfully!");
+        if (res.remainingCount === 0) {
+          const missed = totalDone - totalSuccess;
+          addSyncLog(
+            `Done. Google found ${totalSuccess} of ${totalDone}.${missed > 0 ? ` The other ${missed} keep their Open Street Map pin.` : ""}`,
+            "success"
+          );
+          toast.success(`Google Map sync finished: ${totalSuccess} pins added.`);
           break;
         }
 
@@ -2156,7 +2162,7 @@ export default function SettingsClient({
                     Keep Both Maps Up to Date
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Makes sure every business has a location on both maps.
+                    Finds each business on Google and saves its Google pin.
                   </p>
                 </div>
               </div>
@@ -2173,16 +2179,16 @@ export default function SettingsClient({
             <div className="p-4 rounded-xl bg-blue-50/60 dark:bg-blue-950/20 border border-blue-200/80 dark:border-blue-900/40 text-xs sm:text-sm text-slate-700 dark:text-slate-300 space-y-1.5 leading-relaxed">
               <p className="font-semibold text-blue-900 dark:text-blue-300 flex items-center gap-1.5">
                 <Sparkles className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-                Dual-Fallback Safety Mechanism:
+                How it works:
               </p>
               <p>
-                1. The synchronizer queries the Google Maps Geocoding API chunk-by-chunk to resolve official Google Place IDs and addresses.
+                1. Each business is searched on Google by its name and address. This needs billing turned on in Google Cloud.
               </p>
               <p>
-                2. If a store cannot be resolved via Google Geocoding, it automatically copies the verified Open Street Map coordinates.
+                2. If Google finds it, the Google map uses that pin.
               </p>
               <p>
-                3. This guarantees <strong>100% pin coverage</strong> on Google Map without wasting your Google Cloud quota or dropping any location data!
+                3. If not, the Google map keeps showing the Open Street Map pin.
               </p>
             </div>
 
@@ -2195,7 +2201,7 @@ export default function SettingsClient({
                     All {geoStats.totalBusinesses} Business Locations Fully Synchronized
                   </span>
                   <span className="text-emerald-700 dark:text-emerald-400 text-xs">
-                    Both Google Map and Open Street Map have verified coordinates. Zero stores are missing map pins.
+                    Both Google Map and Open Street Map have verified coordinates. No business is missing a pin.
                   </span>
                 </div>
               </div>

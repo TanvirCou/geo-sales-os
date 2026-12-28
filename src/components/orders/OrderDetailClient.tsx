@@ -78,17 +78,13 @@ export default function OrderDetailClient({
   const [isPending, startTransition] = useTransition();
   const [feedback, setFeedback] = useState<{ text: string; type: "success" | "error" } | null>(null);
 
-  // Address logic matching dedicated business page
-  const physicalAddressText =
-    order.business.area && order.business.area.length > 15
-      ? order.business.area
-      : order.business.address || order.business.area || "Not Specified";
+  const physicalAddressText = order.business.address || "Not Specified";
 
   // The Open Street Map pin, or the main location when the business has none (same as its own page)
   const mapPinLatitude = order.business.osmLatitude ?? order.business.latitude;
   const mapPinLongitude = order.business.osmLongitude ?? order.business.longitude;
   const mapPinAddressText =
-    order.business.osmFormattedAddress || order.business.address || `${order.business.district || "Dhaka"}, Bangladesh`;
+    mapPinLatitude != null ? order.business.osmFormattedAddress || physicalAddressText : "No pin on the map yet";
 
   // Confirmation Modals
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);

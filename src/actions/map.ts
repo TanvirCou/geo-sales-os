@@ -387,8 +387,6 @@ export async function convertProspectToClient(prospect: {
             longitude: prospect.longitude ?? existing.longitude,
             osmLatitude: prospect.latitude ?? existing.osmLatitude,
             osmLongitude: prospect.longitude ?? existing.osmLongitude,
-            googleLatitude: prospect.latitude ?? existing.googleLatitude,
-            googleLongitude: prospect.longitude ?? existing.googleLongitude,
             address: prospect.address?.trim() || existing.address,
           },
         });
@@ -417,8 +415,6 @@ export async function convertProspectToClient(prospect: {
         longitude: prospect.longitude,
         osmLatitude: prospect.latitude,
         osmLongitude: prospect.longitude,
-        googleLatitude: prospect.latitude,
-        googleLongitude: prospect.longitude,
         coordinateSource: "geoapify_poi",
         placeProvider: "geoapify",
         externalPlaceId: prospect.externalPlaceId || null,

@@ -456,8 +456,6 @@ export default function BusinessListClient({
       longitude: lngNum,
       osmLatitude: latNum,
       osmLongitude: lngNum,
-      googleLatitude: latNum,
-      googleLongitude: lngNum,
     };
 
     startTransition(async () => {

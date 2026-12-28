@@ -62,6 +62,9 @@ interface BusinessDetailClientProps {
   businesses: BusinessOption[];
 }
 
+const toPin = (lat?: number | null, lng?: number | null) =>
+  lat != null && lng != null ? `[${lat.toFixed(6)}, ${lng.toFixed(6)}]` : null;
+
 export default function BusinessDetailClient({
   business,
   products,
@@ -105,14 +108,14 @@ export default function BusinessDetailClient({
 
   const hasCoordinates = business.latitude != null && business.longitude != null;
 
-  // Address logic:
-  // If 'area' contains long text (e.g. from Excel imports), that's the physical location
-  // 'address' is either the user-specified street address or the map-verified address
-  const physicalAddressText = business.area && business.area.length > 15
-    ? business.area
-    : business.address || business.area || "Not Specified";
+  const physicalAddressText = business.address || "Not Specified";
 
-  const mapPinAddressText = business.address || `${business.district || "Dhaka"}, Bangladesh`;
+  // Without a pin of its own, the Google map shows the Open Street Map pin
+  const osmPin = toPin(business.osmLatitude, business.osmLongitude) ?? toPin(business.latitude, business.longitude);
+  const ownGooglePin = toPin(business.googleLatitude, business.googleLongitude);
+  const googlePin = ownGooglePin ?? osmPin;
+  const osmPlace = osmPin ? business.osmFormattedAddress || physicalAddressText : "No pin on the map yet";
+  const googlePlace = ownGooglePin ? business.googleFormattedAddress || physicalAddressText : osmPlace;
 
   return (
     <div className="space-y-6">
@@ -351,29 +354,32 @@ export default function BusinessDetailClient({
                   <GoogleMapLogo className="w-4 h-4" />
                   <span>Google Map</span>
                 </span>
-                {business.googleLatitude != null ? (
+                {ownGooglePin ? (
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-100 text-blue-700 dark:bg-blue-500/20 dark:text-blue-300">
                     <CheckCircle2 className="w-3 h-3" />
                     Verified Pin
                   </span>
+                ) : googlePin ? (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-100 text-blue-700 dark:bg-blue-500/20 dark:text-blue-300">
+                    <MapPin className="w-3 h-3" />
+                    Same as Open Street Map
+                  </span>
                 ) : (
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300">
                     <AlertCircle className="w-3 h-3" />
-                    Pending Sync
+                    No Pin
                   </span>
                 )}
               </div>
 
               <div>
                 <div className="text-slate-800 dark:text-slate-200 font-medium">
-                  {business.googleFormattedAddress || business.address || "Google address not mapped yet"}
+                  {googlePlace}
                 </div>
-                <div className="font-mono text-xs text-blue-600 dark:text-blue-400 mt-1">
-                  {business.googleLatitude != null && business.googleLongitude != null
-                    ? `[${business.googleLatitude.toFixed(6)}, ${business.googleLongitude.toFixed(6)}]`
-                    : "No Google coordinates"}
-                </div>
-                {business.googlePlaceId && (
+                {googlePin && (
+                  <div className="font-mono text-xs text-blue-600 dark:text-blue-400 mt-1">{googlePin}</div>
+                )}
+                {ownGooglePin && business.googlePlaceId && (
                   <div className="text-[11px] text-slate-400 font-mono truncate mt-0.5" title={business.googlePlaceId}>
                     Place ID: {business.googlePlaceId}
                   </div>
@@ -398,7 +404,7 @@ export default function BusinessDetailClient({
                   <OpenStreetMapLogo className="w-4 h-4" />
                   <span>Open Street Map</span>
                 </span>
-                {business.osmLatitude != null ? (
+                {osmPin ? (
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">
                     <CheckCircle2 className="w-3 h-3" />
                     Verified Pin
@@ -406,23 +412,19 @@ export default function BusinessDetailClient({
                 ) : (
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300">
                     <AlertCircle className="w-3 h-3" />
-                    Pending
+                    No Pin
                   </span>
                 )}
               </div>
 
               <div>
                 <div className="text-slate-800 dark:text-slate-200 font-medium">
-                  {business.osmFormattedAddress || mapPinAddressText}
+                  {osmPlace}
                 </div>
-                <div className="font-mono text-xs text-emerald-600 dark:text-emerald-400 mt-1">
-                  {business.osmLatitude != null && business.osmLongitude != null
-                    ? `[${business.osmLatitude.toFixed(6)}, ${business.osmLongitude.toFixed(6)}]`
-                    : business.latitude != null
-                    ? `[${business.latitude.toFixed(6)}, ${business.longitude?.toFixed(6)}]`
-                    : "No Open Street Map coordinates"}
-                </div>
-                {business.osmPlaceId && (
+                {osmPin && (
+                  <div className="font-mono text-xs text-emerald-600 dark:text-emerald-400 mt-1">{osmPin}</div>
+                )}
+                {osmPin && business.osmPlaceId && (
                   <div className="text-[11px] text-slate-400 font-mono truncate mt-0.5" title={business.osmPlaceId}>
                     Place ID: {business.osmPlaceId}
                   </div>

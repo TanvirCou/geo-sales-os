@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { requireAuth } from "./auth";
 import { hasPermission } from "@/lib/permissions";
 import { revalidatePath } from "next/cache";
+import { writtenAddress } from "@/lib/business-address";
 import { BUSINESS_CATEGORIES, chooseCategory, guessCategory, toCategory } from "@/lib/business-category";
 import { extractDistrictFromText } from "@/lib/district-resolver";
 import {
@@ -119,7 +120,7 @@ export async function getBusinesses(params?: {
       contactName: b.contactName,
       phoneRaw: b.phoneRaw,
       phoneNormalized: b.phoneNormalized,
-      address: b.address,
+      address: writtenAddress(b),
       latitude: b.latitude ? Number(b.latitude) : null,
       longitude: b.longitude ? Number(b.longitude) : null,
       coordinateSource: b.coordinateSource,
@@ -192,6 +193,7 @@ export async function getBusiness(id: string) {
 
   return {
     ...business,
+    address: writtenAddress(business),
     latitude: business.latitude ? Number(business.latitude) : null,
     longitude: business.longitude ? Number(business.longitude) : null,
     osmLatitude: business.osmLatitude ? Number(business.osmLatitude) : null,
@@ -500,8 +502,13 @@ export async function createBusiness(data: BusinessInput) {
   let longitude = data.longitude != null ? data.longitude : null;
   let osmLat = data.osmLatitude != null ? data.osmLatitude : latitude;
   let osmLng = data.osmLongitude != null ? data.osmLongitude : longitude;
-  let googleLat = data.googleLatitude != null ? data.googleLatitude : latitude;
-  let googleLng = data.googleLongitude != null ? data.googleLongitude : longitude;
+  // Only a place Google found itself; without one the Google map shows the main pin
+  let google = {
+    googleLatitude: data.googleLatitude ?? null,
+    googleLongitude: data.googleLongitude ?? null,
+    googlePlaceId: data.googlePlaceId || null,
+    googleFormattedAddress: data.googleFormattedAddress || null,
+  };
   let formattedAddress = data.address?.trim() || null;
   let resolvedDistrict = data.district?.trim() || null;
 
@@ -517,8 +524,14 @@ export async function createBusiness(data: BusinessInput) {
       longitude = dual.primaryLongitude;
       osmLat = dual.osm?.latitude ?? latitude;
       osmLng = dual.osm?.longitude ?? longitude;
-      googleLat = dual.google?.latitude ?? latitude;
-      googleLng = dual.google?.longitude ?? longitude;
+      if (dual.google?.success) {
+        google = {
+          googleLatitude: dual.google.latitude ?? null,
+          googleLongitude: dual.google.longitude ?? null,
+          googlePlaceId: dual.google.placeId || null,
+          googleFormattedAddress: dual.google.formattedAddress || null,
+        };
+      }
       if (dual.primaryFormattedAddress && !data.address?.trim()) {
         formattedAddress = dual.primaryFormattedAddress;
       }
@@ -573,10 +586,8 @@ export async function createBusiness(data: BusinessInput) {
           osmLongitude: osmLng != null ? osmLng : existing.osmLongitude,
           osmPlaceId: data.osmPlaceId || existing.osmPlaceId,
           osmFormattedAddress: data.osmFormattedAddress || existing.osmFormattedAddress,
-          googleLatitude: googleLat != null ? googleLat : existing.googleLatitude,
-          googleLongitude: googleLng != null ? googleLng : existing.googleLongitude,
-          googlePlaceId: data.googlePlaceId || existing.googlePlaceId,
-          googleFormattedAddress: data.googleFormattedAddress || existing.googleFormattedAddress,
+          // A new location makes the old Google pin wrong
+          ...(latitude != null && google),
           customLatitude: data.customLatitude != null ? data.customLatitude : existing.customLatitude,
           customLongitude: data.customLongitude != null ? data.customLongitude : existing.customLongitude,
           coordinateSource: latitude != null ? "dual_verified" : existing.coordinateSource,
@@ -613,14 +624,11 @@ export async function createBusiness(data: BusinessInput) {
         osmLongitude: osmLng != null ? osmLng : null,
         osmPlaceId: data.osmPlaceId || null,
         osmFormattedAddress: data.osmFormattedAddress || formattedAddress || null,
-        googleLatitude: googleLat != null ? googleLat : null,
-        googleLongitude: googleLng != null ? googleLng : null,
-        googlePlaceId: data.googlePlaceId || null,
-        googleFormattedAddress: data.googleFormattedAddress || formattedAddress || null,
+        ...google,
         customLatitude: data.customLatitude != null ? data.customLatitude : null,
         customLongitude: data.customLongitude != null ? data.customLongitude : null,
         coordinateSource: latitude != null ? "dual_verified" : null,
-        placeProvider: data.placeProvider || (googleLat != null ? "google" : (osmLat != null ? "geoapify" : null)),
+        placeProvider: data.placeProvider || (google.googleLatitude != null ? "google" : (osmLat != null ? "geoapify" : null)),
         isActive: true,
       },
     });
@@ -654,8 +662,13 @@ export async function updateBusiness(id: string, data: BusinessInput) {
   let longitude = data.longitude != null ? data.longitude : null;
   let osmLat = data.osmLatitude != null ? data.osmLatitude : latitude;
   let osmLng = data.osmLongitude != null ? data.osmLongitude : longitude;
-  let googleLat = data.googleLatitude != null ? data.googleLatitude : latitude;
-  let googleLng = data.googleLongitude != null ? data.googleLongitude : longitude;
+  // Only a place Google found itself; without one the Google map shows the main pin
+  let google = {
+    googleLatitude: data.googleLatitude ?? null,
+    googleLongitude: data.googleLongitude ?? null,
+    googlePlaceId: data.googlePlaceId || null,
+    googleFormattedAddress: data.googleFormattedAddress || null,
+  };
   let formattedAddress = data.address?.trim() || null;
   let resolvedDistrict = data.district?.trim() || null;
 
@@ -671,8 +684,14 @@ export async function updateBusiness(id: string, data: BusinessInput) {
       longitude = dual.primaryLongitude;
       osmLat = dual.osm?.latitude ?? latitude;
       osmLng = dual.osm?.longitude ?? longitude;
-      googleLat = dual.google?.latitude ?? latitude;
-      googleLng = dual.google?.longitude ?? longitude;
+      if (dual.google?.success) {
+        google = {
+          googleLatitude: dual.google.latitude ?? null,
+          googleLongitude: dual.google.longitude ?? null,
+          googlePlaceId: dual.google.placeId || null,
+          googleFormattedAddress: dual.google.formattedAddress || null,
+        };
+      }
       if (dual.primaryFormattedAddress && !data.address?.trim()) {
         formattedAddress = dual.primaryFormattedAddress;
       }
@@ -687,6 +706,15 @@ export async function updateBusiness(id: string, data: BusinessInput) {
   }
 
   try {
+    const existing = await db.business.findUnique({ where: { id } });
+    if (!existing) return { error: "Business not found." };
+    const isSame = (a: unknown, b: number | null) =>
+      a == null || b == null ? a == b : Math.abs(Number(a) - b) < 0.000001;
+    const hasMoved =
+      !isSame(existing.latitude, latitude) ||
+      !isSame(existing.longitude, longitude) ||
+      (writtenAddress(existing) || "").trim() !== (data.address || "").trim();
+
     await db.business.update({
       where: { id },
       data: {
@@ -704,13 +732,12 @@ export async function updateBusiness(id: string, data: BusinessInput) {
         osmLongitude: osmLng != null ? osmLng : undefined,
         osmPlaceId: data.osmPlaceId || undefined,
         osmFormattedAddress: data.osmFormattedAddress || formattedAddress || undefined,
-        googleLatitude: googleLat != null ? googleLat : undefined,
-        googleLongitude: googleLng != null ? googleLng : undefined,
-        googlePlaceId: data.googlePlaceId || undefined,
-        googleFormattedAddress: data.googleFormattedAddress || formattedAddress || undefined,
+        // The old Google pin stays only while the address and the location are the same
+        ...((google.googleLatitude != null || hasMoved) && google),
         customLatitude: data.customLatitude != null ? data.customLatitude : undefined,
         customLongitude: data.customLongitude != null ? data.customLongitude : undefined,
-        coordinateSource: latitude != null ? "dual_verified" : undefined,
+        // Without a pin this is no longer the imported record, so the address typed here counts
+        coordinateSource: latitude != null ? "dual_verified" : null,
       },
     });
 

@@ -15,7 +15,7 @@ export default async function GoogleMapPage({
   const { focus } = await searchParams;
 
   const [mapData, filterOptions, initialProspectsData, session] = await Promise.all([
-    getMapBusinesses(),
+    getMapBusinesses({ engine: "GOOGLE" }),
     getBusinessFilterOptions(),
     fetchLiveRestaurantProspects({ lat: 23.7405, lon: 90.3846, radiusMeters: 4000 }).catch(() => ({ prospects: [] })),
     getSession(),

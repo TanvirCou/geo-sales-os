@@ -5,6 +5,7 @@ import { requireAuth } from "./auth";
 import { hasPermission } from "@/lib/permissions";
 import { revalidatePath } from "next/cache";
 import { OrderStatus } from "@prisma/client";
+import { writtenAddress } from "@/lib/business-address";
 
 export interface OrderItemInput {
   productId?: string;
@@ -130,7 +131,7 @@ export async function getOrder(id: string) {
       category: order.business.category,
       area: order.business.area,
       district: order.business.district,
-      address: order.business.address,
+      address: writtenAddress(order.business),
       phoneRaw: order.business.phoneRaw,
       contactName: order.business.contactName,
       latitude: order.business.latitude != null ? Number(order.business.latitude) : null,

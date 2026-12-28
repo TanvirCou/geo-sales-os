@@ -548,11 +548,12 @@ export default function ImportManagerClient() {
             osmLongitude: suggestion.longitude,
             osmPlaceId: suggestion.placeId,
             osmFormattedAddress: suggestion.formattedAddress,
-            googleLatitude: suggestion.latitude,
-            googleLongitude: suggestion.longitude,
-            googlePlaceId: suggestion.placeId,
-            googleFormattedAddress: suggestion.formattedAddress,
-            providerUsed: "BOTH",
+            // The Google map shows this pin too, until Google finds its own
+            googleLatitude: undefined,
+            googleLongitude: undefined,
+            googlePlaceId: undefined,
+            googleFormattedAddress: undefined,
+            providerUsed: "GEOAPIFY",
           };
         }
         return r;

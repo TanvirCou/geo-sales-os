@@ -122,6 +122,7 @@ export async function changeAdminPin({
 }
 
 // ── 3. Geospatial Mapping & Backfill Actions ──────────────────────────────────
+import { writtenAddress } from "@/lib/business-address";
 import { geocodeGoogleMaps } from "@/lib/geocoding";
 import { cookies } from "next/headers";
 
@@ -159,7 +160,6 @@ export async function getGeospatialSyncStats(): Promise<GeospatialSyncStats> {
       OR: [
         { address: { not: null } },
         { area: { not: null } },
-        { osmLatitude: { not: null } },
       ],
     },
   });
@@ -228,7 +228,7 @@ export async function testMapProvider(provider: "google" | "geoapify"): Promise<
       };
     }
     try {
-      const res = await geocodeGoogleMaps("Dhaka", "Bangladesh");
+      const res = await geocodeGoogleMaps("", "Gulshan, Dhaka");
       const latencyMs = Date.now() - start;
       if (res.success) {
         return {
@@ -241,7 +241,7 @@ export async function testMapProvider(provider: "google" | "geoapify"): Promise<
       return {
         success: false,
         latencyMs,
-        message: "Google Maps API responded, but could not resolve test address.",
+        message: res.error || "Google Maps API responded, but could not resolve test address.",
       };
     } catch (err: any) {
       return {
@@ -282,118 +282,67 @@ export async function testMapProvider(provider: "google" | "geoapify"): Promise<
   }
 }
 
-export async function syncGoogleMapsPinsChunk(batchSize = 10): Promise<{
+export interface GooglePinSyncResult {
   success: boolean;
   processedCount: number;
   successCount: number;
+  /** Businesses this run has not looked at yet. */
   remainingCount: number;
-  completed: boolean;
+  /** Pass this to the next call. Businesses Google cannot find stay without a pin and are skipped. */
+  lastId?: string;
   error?: string;
-}> {
+}
+
+/** Looks up the next businesses on Google. A pin is saved only when Google itself finds the place. */
+export async function syncGoogleMapsPinsChunk(batchSize = 10, afterId?: string): Promise<GooglePinSyncResult> {
   await requireAuth();
 
-  const googleKey =
-    process.env.GOOGLE_MAPS_SERVER_API_KEY ||
-    process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
-
-  if (!googleKey) {
-    return {
-      success: false,
-      processedCount: 0,
-      successCount: 0,
-      remainingCount: 0,
-      completed: true,
-      error: "Google Maps API key is not configured in .env",
-    };
-  }
-
-  // Find up to batchSize businesses where googleLatitude is null
+  const pending = (after?: string) => ({
+    isActive: true,
+    googleLatitude: null,
+    OR: [{ address: { not: null } }, { area: { not: null } }],
+    ...(after && { id: { gt: after } }),
+  });
   const candidates = await db.business.findMany({
-    where: {
-      isActive: true,
-      googleLatitude: null,
-      OR: [
-        { address: { not: null } },
-        { area: { not: null } },
-        { osmLatitude: { not: null } },
-      ],
-    },
+    where: pending(afterId),
+    orderBy: { id: "asc" },
     take: batchSize,
-    select: {
-      id: true,
-      name: true,
-      address: true,
-      area: true,
-      district: true,
-      osmLatitude: true,
-      osmLongitude: true,
-    },
+    select: { id: true, name: true, address: true, area: true, district: true, coordinateSource: true },
   });
 
-  if (candidates.length === 0) {
-    return {
-      success: true,
-      processedCount: 0,
-      successCount: 0,
-      remainingCount: 0,
-      completed: true,
-    };
-  }
-
+  let processedCount = 0;
   let successCount = 0;
+  let lastId = afterId;
+  let error: string | undefined;
 
   for (const b of candidates) {
-    const loc = [b.address, b.area, b.district].filter(Boolean).join(", ");
-    try {
-      const gRes = await geocodeGoogleMaps(b.name, loc);
-      if (gRes.success && gRes.latitude != null && gRes.longitude != null) {
-        await db.business.update({
-          where: { id: b.id },
-          data: {
-            googleLatitude: gRes.latitude,
-            googleLongitude: gRes.longitude,
-            googlePlaceId: gRes.placeId,
-            googleFormattedAddress: gRes.formattedAddress,
-          },
-        });
-        successCount++;
-      } else if (b.osmLatitude && b.osmLongitude) {
-        // Fallback: copy universal OSM coordinates to Google pin
-        await db.business.update({
-          where: { id: b.id },
-          data: {
-            googleLatitude: b.osmLatitude,
-            googleLongitude: b.osmLongitude,
-            googleFormattedAddress: b.address || loc,
-          },
-        });
-        successCount++;
-      }
-    } catch (err: any) {
-      console.warn(`Error backfilling Google pin for ${b.name}:`, err.message);
+    const found = await geocodeGoogleMaps(b.name, writtenAddress(b) || "", b.district);
+    if (found.isUnavailable) {
+      error = found.error;
+      break;
     }
+    if (found.success && found.latitude != null && found.longitude != null) {
+      await db.business.update({
+        where: { id: b.id },
+        data: {
+          googleLatitude: found.latitude,
+          googleLongitude: found.longitude,
+          googlePlaceId: found.placeId,
+          googleFormattedAddress: found.formattedAddress,
+        },
+      });
+      successCount++;
+    }
+    processedCount++;
+    lastId = b.id;
   }
 
-  const remainingCount = await db.business.count({
-    where: {
-      isActive: true,
-      googleLatitude: null,
-      OR: [
-        { address: { not: null } },
-        { area: { not: null } },
-        { osmLatitude: { not: null } },
-      ],
-    },
-  });
+  const remainingCount = await db.business.count({ where: pending(lastId) });
 
-  revalidatePath("/dashboard/map/google");
-  revalidatePath("/dashboard/settings");
+  if (successCount > 0) {
+    revalidatePath("/dashboard/map/google");
+    revalidatePath("/dashboard/settings");
+  }
 
-  return {
-    success: true,
-    processedCount: candidates.length,
-    successCount,
-    remainingCount,
-    completed: remainingCount === 0,
-  };
+  return { success: !error, processedCount, successCount, remainingCount, lastId, error };
 }
